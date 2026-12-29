@@ -15,7 +15,9 @@ export function ProjectCard({ project }: { project: Project }) {
   return (
     <article className="card" aria-labelledby={title}>
       <div className="card-title">
-        <h2 id={title}>{name}</h2>
+        <h2 id={title}>
+          <a href={`#/${encodeURIComponent(name)}`}>{name}</a>
+        </h2>
         <span className={`state ${tone}`}>
           <span aria-hidden="true">{symbol}</span>
           <span>{state}</span>

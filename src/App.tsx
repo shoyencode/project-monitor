@@ -1,12 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Dashboard } from './Dashboard';
+import { Project } from './Project';
 import { post } from './passkey';
 import { SignIn } from './SignIn';
+
+/** The name of the project whose page is open, from an address such as /#/alpha. */
+const openedProject = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, ''));
 
 type State = 'loading' | 'failed' | 'signed-out' | 'signed-in';
 
 export function App() {
   const [state, setState] = useState<State>('loading');
+  const project = useSyncExternalStore((change) => {
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, openedProject);
 
   const load = useCallback(async () => {
     setState('loading');
@@ -46,7 +54,7 @@ export function App() {
   return (
     <main>
       <header>
-        <h1>Projects</h1>
+        <h1>{project || 'Projects'}</h1>
         <button
           type="button"
           onClick={() =>
@@ -59,7 +67,11 @@ export function App() {
           Sign out
         </button>
       </header>
-      <Dashboard onSignedOut={showSignIn} />
+      {project ? (
+        <Project key={project} name={project} onSignedOut={showSignIn} />
+      ) : (
+        <Dashboard onSignedOut={showSignIn} />
+      )}
     </main>
   );
 }

@@ -13,9 +13,9 @@ const item = (number: number, extra = {}) => ({
   ...extra,
 });
 
-async function openProject(page: Page) {
-  await page.getByRole('article', { name: 'alpha' }).getByRole('link', { name: 'alpha', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'alpha' })).toBeVisible();
+async function openProject(page: Page, name = 'alpha') {
+  await page.getByRole('article', { name }).getByRole('link', { name, exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
 /** The line of one issue or pull request. */
@@ -25,13 +25,14 @@ test('A project page lists its issues and pull requests with their status', asyn
   await signIn(page);
   await openProject(page);
   await expect(page.getByRole('listitem')).toHaveCount(6);
-  for (const [title, type, status] of [
-    ['Build the sign-in page', 'Issue', 'In progress'],
-    ['Add search', 'Issue', 'To do'],
-    ['Set up the project', 'Issue', 'Done'],
-    ['Dropped idea', 'Issue', 'Not planned'],
-    ['A pull request, not an issue', 'Pull request', 'Open'],
+  for (const [number, title, type, status] of [
+    [1, 'Build the sign-in page', 'Issue', 'In progress'],
+    [2, 'Add search', 'Issue', 'To do'],
+    [3, 'Set up the project', 'Issue', 'Done'],
+    [6, 'Dropped idea', 'Issue', 'Not planned'],
+    [5, 'A pull request, not an issue', 'Pull request', 'Open'],
   ] as const) {
+    await expect(line(page, title)).toContainText(`#${number}`);
     await expect(line(page, title).getByText(type, { exact: true })).toBeVisible();
     await expect(line(page, title).getByText(status, { exact: true })).toBeVisible();
   }
@@ -41,6 +42,15 @@ test('A project page lists its issues and pull requests with their status', asyn
   );
   await page.getByRole('link', { name: 'All projects' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
+  await openProject(page, 'beta');
+  for (const [title, status] of [
+    ['Waiting for an access', 'Blocked'],
+    ['Half-written change', 'Draft'],
+    ['Accepted change', 'Merged'],
+    ['Abandoned change', 'Closed'],
+  ] as const) {
+    await expect(line(page, title).getByText(status, { exact: true })).toBeVisible();
+  }
 });
 
 test('A project page can be searched by title or number', async ({ page }) => {
@@ -66,7 +76,17 @@ test('A project page can be filtered by type and status', async ({ page }) => {
   await expect(page.getByRole('listitem')).toHaveCount(5);
   await status.selectOption('Done');
   await expect(page.getByRole('listitem')).toHaveCount(2);
-  await page.getByRole('searchbox', { name: 'Search' }).fill('tests');
+  // Each combination below differs from what any one of its filters gives alone.
+  const search = page.getByRole('searchbox', { name: 'Search' });
+  await search.fill('search');
+  await expect(page.getByRole('listitem')).toHaveCount(0);
+  await status.selectOption('To do');
+  await expect(page.getByRole('listitem')).toHaveCount(1);
+  await search.fill('');
+  await type.selectOption('Pull requests');
+  await status.selectOption('Done');
+  await expect(page.getByRole('listitem')).toHaveCount(0);
+  await status.selectOption('Open');
   await expect(page.getByRole('listitem')).toHaveCount(1);
 });
 

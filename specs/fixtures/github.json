@@ -76,6 +76,31 @@
         "state_reason": "completed",
         "labels": [],
         "html_url": "https://github.com/owner/beta/issues/3"
+      },
+      {
+        "number": 4,
+        "title": "Half-written change",
+        "state": "open",
+        "draft": true,
+        "labels": [],
+        "html_url": "https://github.com/owner/beta/pull/4",
+        "pull_request": { "merged_at": null }
+      },
+      {
+        "number": 5,
+        "title": "Accepted change",
+        "state": "closed",
+        "labels": [],
+        "html_url": "https://github.com/owner/beta/pull/5",
+        "pull_request": { "merged_at": "2026-01-01T00:00:00Z" }
+      },
+      {
+        "number": 6,
+        "title": "Abandoned change",
+        "state": "closed",
+        "labels": [],
+        "html_url": "https://github.com/owner/beta/pull/6",
+        "pull_request": { "merged_at": null }
       }
     ],
     "owner/gamma": [

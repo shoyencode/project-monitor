@@ -33,6 +33,7 @@ test('A project page lists its issues and pull requests with their status', asyn
     [5, 'A pull request, not an issue', 'Pull request', 'Open'],
   ] as const) {
     await expect(line(page, title)).toContainText(`#${number}`);
+    await expect(line(page, title).getByRole('link')).toHaveAttribute('href', new RegExp(`/alpha/\\w+/${number}$`));
     await expect(line(page, title).getByText(type, { exact: true })).toBeVisible();
     await expect(line(page, title).getByText(status, { exact: true })).toBeVisible();
   }
@@ -60,6 +61,8 @@ test('A project page can be searched by title or number', async ({ page }) => {
   await search.fill('SEARCH');
   await expect(page.getByRole('listitem')).toHaveCount(1);
   await expect(line(page, 'Add search')).toBeVisible();
+  await search.fill('tests write');
+  await expect(page.getByRole('listitem')).toHaveCount(1);
   await search.fill('#4');
   await expect(page.getByRole('listitem')).toHaveCount(1);
   await expect(line(page, 'Write the tests')).toBeVisible();
@@ -138,6 +141,15 @@ test('A project is only shown to a signed-in device', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('button', { name: 'Set up this device' })).toBeVisible();
   await expect(page.getByText('Add search')).toHaveCount(0);
+
+  // The session can also end while the dashboard is open: choosing a project then shows the sign-in.
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+  const link = page.getByRole('article', { name: 'alpha' }).getByRole('link', { name: 'alpha', exact: true });
+  await expect(link).toBeVisible();
+  await page.context().clearCookies();
+  await link.click();
+  await expect(page.getByRole('button', { name: 'Set up this device' })).toBeVisible();
 });
 
 test('A project with many issues shows them 50 at a time', async ({ page }) => {
@@ -159,6 +171,8 @@ test('A project page is accessible in light and dark and fits the screen', async
   await signIn(page);
   await openProject(page);
   await expect(line(page, 'Add search')).toBeVisible();
+  // Nothing on a line can change the project.
+  await expect(page.getByRole('listitem').getByRole('button')).toHaveCount(0);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await checkAccessibility(page);

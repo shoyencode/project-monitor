@@ -11,6 +11,8 @@ export default defineConfig(({ mode }) => {
       name,
       entrypoint,
       compatibilityDate: '2026-12-17',
+      // No library can read the secrets by importing them: the shared deployment sets this too, here the tests see it.
+      compatibilityFlags: ['disallow_importable_env'],
       assets: { notFoundHandling: 'single-page-application' },
       observability: { enabled: true },
       env: {

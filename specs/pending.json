@@ -1,9 +1,4 @@
 [
-  "The dashboard shows where each project stands",
-  "The dashboard says when it is loading",
-  "The dashboard says when there is no project",
-  "The dashboard says when it failed and lets the reader try again",
-  "The dashboard is accessible in light and dark and fits the screen",
   "The browser is given everything it needs to install the application",
   "An iPhone gets its own icon, and the browser bars follow light and dark",
   "The installed application keeps no server answer and gets new versions"

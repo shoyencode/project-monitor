@@ -1,3 +1,4 @@
+import fixture from './fixtures/github.json' with { type: 'json' };
 import { callApi, signIn } from './passkey';
 import { expect, test } from './support';
 
@@ -27,6 +28,6 @@ test('The GitHub key never reaches the browser', async ({ page }) => {
   await signIn(page);
   const answer = await callApi(page, '/api/projects');
   expect(answer.status).toBe(200);
-  expect(answer.text).not.toContain('github_pat_');
-  await expect(page.locator('body')).not.toContainText('github_pat_');
+  expect(answer.text).not.toContain(fixture.key);
+  expect(await page.content()).not.toContain(fixture.key);
 });

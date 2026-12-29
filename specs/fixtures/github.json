@@ -1,4 +1,5 @@
 {
+  "key": "github_pat_fake_key_for_tests",
   "repositories": [
     { "name": "alpha", "full_name": "owner/alpha", "private": true, "html_url": "https://github.com/owner/alpha" },
     { "name": "beta", "full_name": "owner/beta", "private": true, "html_url": "https://github.com/owner/beta" },

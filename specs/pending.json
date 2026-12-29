@@ -1,6 +1,4 @@
 [
-  "The server lists each project with its state, current work and issues done and left",
-  "The GitHub key never reaches the browser",
   "The dashboard shows where each project stands",
   "The dashboard says when it is loading",
   "The dashboard says when there is no project",

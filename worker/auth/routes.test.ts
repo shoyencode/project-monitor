@@ -4,7 +4,7 @@ import { memoryStore } from './memory-store';
 import { sha256, toBase64Url } from './webauthn';
 
 const origin = 'https://monitor.test';
-const code = 'the-setup-code';
+const code = 'the-long-setup-code';
 const text = (value: string) => toBase64Url(new TextEncoder().encode(value));
 
 function post(store: ReturnType<typeof memoryStore>, path: string, body: object, setupCode: string | undefined = code) {
@@ -76,8 +76,12 @@ describe('registration', () => {
     }
   });
 
-  test('refuses a wrong code', async () => {
-    expect((await post(memoryStore(), 'register/options', { code: 'guess' })).status).toBe(403);
+  test.each(['guess', { toString: 1 }, ['the-long-setup-code']])('refuses the wrong code %j', async (wrong) => {
+    expect((await post(memoryStore(), 'register/options', { code: wrong })).status).toBe(403);
+  });
+
+  test.each(['1', ' '.repeat(20), 'fifteen-letters'])('is closed when the secret is too short (%j)', async (short) => {
+    expect((await post(memoryStore(), 'register/options', { code: short }, short)).status).toBe(403);
   });
 });
 

@@ -12,5 +12,5 @@ To update before adding any data or access.
 - Personal data never appears in a log or an error message.
 - Every address under `/api/` needs a session, except `/api/health` and `/api/auth/`.
 - Registering a device needs the `SETUP_CODE` secret; without it, registration is closed. Nothing limits the number
-  of guesses, so the code must be long and random.
+  of guesses, so the code must be long (under 16 characters it is refused) and random.
 - A lost device: delete its row in the `passkeys` table, empty `sessions`, and change `SETUP_CODE`.

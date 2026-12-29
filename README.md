@@ -13,7 +13,9 @@ To try it on a computer, with Node 22 or later: `npm ci`, then `npm run dev`.
 
 Once for staging (`project-monitor-staging`) and once for production (`project-monitor`):
 
-1. Make a long random code and keep it in a password manager (20 characters or more).
+1. Make a long random code and keep it in a password manager (20 characters or more; under 16 it is refused).
 2. In the Cloudflare dashboard: Workers & Pages, the application, Settings, Variables and Secrets, Add.
 3. Type **Secret**, name `SETUP_CODE`, value: the code. Then **Deploy**.
 4. Open the application on each device, choose "Set up this device" and enter the code.
+5. Once every device is registered, delete `SETUP_CODE` in the same place, then **Deploy**: nobody can register any
+   more. To add a device later, set a new code the same way.

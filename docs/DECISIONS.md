@@ -4,6 +4,7 @@ One line per choice, newest first: date, choice, reason, how to go back.
 
 - Project page: reads at most the 1000 newest issues and pull requests of one project (10 requests of the 50 the free plan allows), then searches and filters them in the browser. Its address is `/#/name`, without a router library. To go back, change `worker/github/project.ts` and `src/Project.tsx`.
 - GitHub key: it also asks for "Pull requests: Read-only", because GitHub's documentation does not say whether the list of issues of a private repository includes pull requests without it. To go back, remove the permission; the project page then says what may be missing.
+- GitHub key: it also asks for "Commit statuses: Read-only", not read yet, so that the key is created once for the coming history of changes (time spent waiting for approval). To go back, remove the permission.
 - GitHub: read through its REST API at each request, with no cache and no library, for the repositories the key's owner owns. One request per repository and per 100 issues; the free plan of Cloudflare allows 50 per request. To go back, change `worker/github/`.
 - Sign-in: passkeys are checked by our own short code with Web Crypto (no library, no attestation), and a session lasts 30 days. To go back, use a WebAuthn library in `worker/auth/`.
 - Start: React and Vite for the interface, Cloudflare Workers for the API and the hosting, all free. To change host, only `cloudflare.config.ts`, `worker/index.ts` and `worker/data/` need rewriting.

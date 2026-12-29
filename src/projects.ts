@@ -21,6 +21,17 @@ export type Item = {
 /** What GET /api/projects/:name answers. */
 export type ProjectDetail = { name: string; url: string; items: Item[]; more?: boolean; pullsHidden?: boolean };
 
+/** The name of the project whose page is open, from an address such as /#/alpha. */
+export function openedProject(hash: string) {
+  const name = hash.replace(/^#\/?/, '');
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    // Such as /#/100%: the project page then says that there is no such project.
+    return name;
+  }
+}
+
 /** Fails with a sentence for the reader. */
 async function read<Answer>(address: string, field: keyof Answer): Promise<Answer | 'signed-out'> {
   let response: Response;

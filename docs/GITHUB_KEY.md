@@ -23,7 +23,8 @@ The key is a GitHub *fine-grained personal access token*. It can read issues, pu
    private repository includes them without the second permission, so the application asks for it. Without it, a
    project page says that pull requests may be missing.
 
-   Commit statuses are for the history of changes, still to come: the time spent waiting for your approval only shows
+   Commit statuses are not read yet. They are asked for now so that the key is only created once: in the history of
+   changes, still to come, the time spent waiting for your approval only shows
    in the status of the gate.
 9. Click **Generate token** and copy it. GitHub shows it only once.
 

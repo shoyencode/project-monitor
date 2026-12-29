@@ -1,4 +1,4 @@
-import { API, type GitHubFetch, type Issue, listRepositories, readAll, request } from './projects';
+import { API, type GitHubFetch, type Issue, listRepositories, type Repository, readAll, request } from './projects';
 
 /** GitHub gives 100 items per page: this keeps a request well within the free Cloudflare plan. */
 const MAX_PAGES = 10;
@@ -9,7 +9,9 @@ function status(issue: Issue) {
     if (issue.state === 'closed') return 'Closed';
     return issue.draft ? 'Draft' : 'Open';
   }
-  if (issue.state === 'closed') return issue.state_reason === 'completed' ? 'Done' : 'Not planned';
+  // As on the dashboard, a closed issue is done unless GitHub says otherwise.
+  const dropped = issue.state_reason === 'not_planned' || issue.state_reason === 'duplicate';
+  if (issue.state === 'closed') return dropped ? 'Not planned' : 'Done';
   const labelled = (label: string) => issue.labels.some(({ name }) => name === label);
   if (labelled('blocked')) return 'Blocked';
   return labelled('in-progress') ? 'In progress' : 'To do';
@@ -25,16 +27,30 @@ async function pullsHidden(fullName: string, key: string, get: GitHubFetch) {
   return response.status === 403 && response.headers.get('x-ratelimit-remaining') !== '0';
 }
 
+/**
+ * The issues of a repository include its pull requests. GitHub answers 410 for them when the repository has issues
+ * turned off: its pull requests are then read from their own list, which has no `pull_request` field.
+ */
+async function readItems(
+  { full_name, has_issues }: Repository,
+  hidden: Promise<boolean>,
+  key: string,
+  get: GitHubFetch,
+) {
+  const path = `/repos/${full_name}`;
+  if (has_issues !== false) return readAll<Issue>(`${path}/issues?state=all&per_page=100`, key, get, MAX_PAGES);
+  if (await hidden) return { items: [], more: false };
+  type Pull = Issue & { merged_at?: string | null };
+  const { items, more } = await readAll<Pull>(`${path}/pulls?state=all&per_page=100`, key, get, MAX_PAGES);
+  return { items: items.map((pull): Issue => ({ ...pull, pull_request: { merged_at: pull.merged_at } })), more };
+}
+
 /** One project with its issues and pull requests, newest first; nothing if the key cannot read such a project. */
 export async function readProject(name: string, key: string, get: GitHubFetch) {
   const repository = (await listRepositories(key, get)).find((candidate) => candidate.name === name);
   if (!repository) return;
-  const path = `/repos/${repository.full_name}/issues?state=all&per_page=100`;
-  const [{ items, more }, hidden] = await Promise.all([
-    // GitHub answers 410 for the issues of a repository that has them turned off.
-    repository.has_issues === false ? { items: [], more: false } : readAll<Issue>(path, key, get, MAX_PAGES),
-    pullsHidden(repository.full_name, key, get),
-  ]);
+  const refused = pullsHidden(repository.full_name, key, get);
+  const [{ items, more }, hidden] = await Promise.all([readItems(repository, refused, key, get), refused]);
   return {
     name: repository.name,
     url: repository.html_url,

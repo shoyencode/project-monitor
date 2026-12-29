@@ -15,9 +15,9 @@ const issue = (number: number, extra = {}) => ({
 });
 
 /** A GitHub with one repository. */
-function github(issues: () => Response, pulls = () => Response.json([])) {
+function github(issues: () => Response, pulls = () => Response.json([]), found: object = repository) {
   return vi.fn<GitHubFetch>(async (url) => {
-    if (url.includes('/user/repos')) return Response.json([repository]);
+    if (url.includes('/user/repos')) return Response.json([found]);
     return url.includes('/pulls?') ? pulls() : issues();
   });
 }
@@ -30,6 +30,7 @@ test('gives each issue and pull request its status', async () => {
       issue(1),
       issue(2, { labels: [{ name: 'in-progress' }, { name: 'blocked' }] }),
       issue(3, { ...closed, state_reason: 'duplicate' }),
+      issue(8, { ...closed, state_reason: null }),
       issue(4, pull),
       issue(5, { ...pull, draft: true }),
       issue(6, { ...pull, ...closed }),
@@ -41,6 +42,7 @@ test('gives each issue and pull request its status', async () => {
     'To do',
     'Blocked',
     'Not planned',
+    'Done',
     'Open',
     'Draft',
     'Closed',
@@ -65,6 +67,20 @@ test('says when the key may not read pull requests, and not when GitHub limits t
     );
   expect((await readProject('one', 'key', refused('10')))?.pullsHidden).toBe(true);
   expect((await readProject('one', 'key', refused('0')))?.pullsHidden).toBe(false);
+});
+
+test('reads the pull requests of a repository without issues', async () => {
+  const off = { ...repository, has_issues: false };
+  const merged = issue(1, { state: 'closed', merged_at: '2026-12-01T00:00:00Z' });
+  const gone = () => new Response(null, { status: 410 });
+  const project = await readProject(
+    'one',
+    'key',
+    github(gone, () => Response.json([merged]), off),
+  );
+  expect(project?.items).toMatchObject([{ type: 'pull', status: 'Merged' }]);
+  const refused = github(gone, () => new Response(null, { status: 403 }), off);
+  expect(await readProject('one', 'key', refused)).toMatchObject({ items: [], pullsHidden: true });
 });
 
 test('answers for a project of the key only', async () => {

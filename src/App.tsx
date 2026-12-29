@@ -2,19 +2,20 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Dashboard } from './Dashboard';
 import { Project } from './Project';
 import { post } from './passkey';
+import { openedProject } from './projects';
 import { SignIn } from './SignIn';
-
-/** The name of the project whose page is open, from an address such as /#/alpha. */
-const openedProject = () => decodeURIComponent(window.location.hash.replace(/^#\/?/, ''));
 
 type State = 'loading' | 'failed' | 'signed-out' | 'signed-in';
 
 export function App() {
   const [state, setState] = useState<State>('loading');
-  const project = useSyncExternalStore((change) => {
-    window.addEventListener('hashchange', change);
-    return () => window.removeEventListener('hashchange', change);
-  }, openedProject);
+  const project = useSyncExternalStore(
+    (change) => {
+      window.addEventListener('hashchange', change);
+      return () => window.removeEventListener('hashchange', change);
+    },
+    () => openedProject(window.location.hash),
+  );
 
   const load = useCallback(async () => {
     setState('loading');

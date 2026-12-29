@@ -33,4 +33,4 @@ Mockups (Claude Design, private to the owner, invented data): https://claude.ai/
 ## Choices
 
 - System font: nothing to download, and it looks native once installed. To change it, set `font-family` in `:root`.
-- Blue accent: the one the application icon already uses. To change it, edit `--accent` and the `progress` colors.
+- Blue accent: close to the blue of the application icon (`#1d4ed8`), not identical. To change it, edit `--accent` and the `progress` colors.

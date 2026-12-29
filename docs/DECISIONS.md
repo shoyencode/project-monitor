@@ -2,6 +2,7 @@
 
 One line per choice, newest first: date, choice, reason, how to go back.
 
+- GitHub: read through its REST API at each request, with no cache and no library, for the repositories the key's owner owns. One request per repository and per 100 issues; the free plan of Cloudflare allows 50 per request. To go back, change `worker/github/`.
 - Sign-in: passkeys are checked by our own short code with Web Crypto (no library, no attestation), and a session lasts 30 days. To go back, use a WebAuthn library in `worker/auth/`.
 - Start: React and Vite for the interface, Cloudflare Workers for the API and the hosting, all free. To change host, only `cloudflare.config.ts`, `worker/index.ts` and `worker/data/` need rewriting.
 - Tests: in dev mode the server reads `specs/fixtures/github.json` instead of GitHub, so tests need no real key and no network. In dev mode the fixture's `key` is loaded as `GITHUB_TOKEN`, the variable that holds the real key online, so that tests can detect a leak. To go back, replace the fixture with another fake.

@@ -1,0 +1,91 @@
+{
+  "repositories": [
+    { "name": "alpha", "full_name": "owner/alpha", "private": true, "html_url": "https://github.com/owner/alpha" },
+    { "name": "beta", "full_name": "owner/beta", "private": true, "html_url": "https://github.com/owner/beta" },
+    { "name": "gamma", "full_name": "owner/gamma", "private": false, "html_url": "https://github.com/owner/gamma" }
+  ],
+  "issues": {
+    "owner/alpha": [
+      {
+        "number": 1,
+        "title": "Build the sign-in page",
+        "state": "open",
+        "labels": [{ "name": "in-progress" }],
+        "html_url": "https://github.com/owner/alpha/issues/1"
+      },
+      {
+        "number": 2,
+        "title": "Add search",
+        "state": "open",
+        "labels": [{ "name": "ready" }],
+        "html_url": "https://github.com/owner/alpha/issues/2"
+      },
+      {
+        "number": 3,
+        "title": "Set up the project",
+        "state": "closed",
+        "state_reason": "completed",
+        "labels": [],
+        "html_url": "https://github.com/owner/alpha/issues/3"
+      },
+      {
+        "number": 4,
+        "title": "Write the tests",
+        "state": "closed",
+        "state_reason": "completed",
+        "labels": [],
+        "html_url": "https://github.com/owner/alpha/issues/4"
+      },
+      {
+        "number": 5,
+        "title": "A pull request, not an issue",
+        "state": "open",
+        "labels": [{ "name": "in-progress" }],
+        "html_url": "https://github.com/owner/alpha/pull/5",
+        "pull_request": {}
+      },
+      {
+        "number": 6,
+        "title": "Dropped idea",
+        "state": "closed",
+        "state_reason": "not_planned",
+        "labels": [],
+        "html_url": "https://github.com/owner/alpha/issues/6"
+      }
+    ],
+    "owner/beta": [
+      {
+        "number": 1,
+        "title": "Waiting for an access",
+        "state": "open",
+        "labels": [{ "name": "blocked" }],
+        "html_url": "https://github.com/owner/beta/issues/1"
+      },
+      {
+        "number": 2,
+        "title": "Later work",
+        "state": "open",
+        "labels": [{ "name": "ready" }],
+        "html_url": "https://github.com/owner/beta/issues/2"
+      },
+      {
+        "number": 3,
+        "title": "First step",
+        "state": "closed",
+        "state_reason": "completed",
+        "labels": [],
+        "html_url": "https://github.com/owner/beta/issues/3"
+      }
+    ],
+    "owner/gamma": [
+      {
+        "number": 1,
+        "title": "Everything",
+        "state": "closed",
+        "state_reason": "completed",
+        "labels": [],
+        "html_url": "https://github.com/owner/gamma/issues/1"
+      }
+    ]
+  }
+}

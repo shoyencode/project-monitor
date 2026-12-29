@@ -1,1 +1,14 @@
-[]
+[
+  "A visitor is offered to sign in with a passkey and cannot sign up",
+  "A wrong setup code does not register the device",
+  "The owner stays signed in, signs out, and signs in again with the passkey",
+  "A device without a passkey cannot sign in",
+  "A visitor gets no project data from the server",
+  "The server lists each project with its state, current work and issues done and left",
+  "The GitHub key never reaches the browser",
+  "The dashboard shows where each project stands",
+  "The dashboard says when it is loading",
+  "The dashboard says when there is no project",
+  "The dashboard says when it failed and lets the reader try again",
+  "The dashboard is accessible in light and dark and fits the screen"
+]

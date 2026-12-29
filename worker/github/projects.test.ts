@@ -68,7 +68,7 @@ test('counts neither pull requests nor issues closed as not planned, and puts bl
 });
 
 test('answers with the projects of the fixture, without the key', async () => {
-  const response = await answerProjects({ GITHUB_TOKEN: fixture.key, GITHUB_FIXTURE: fixture });
+  const response = await answerProjects({ GITHUB_TOKEN: fixture.key, GITHUB_FIXTURE: JSON.stringify(fixture) });
   const text = await response.text();
   expect(JSON.parse(text).projects).toHaveLength(3);
   expect(text).not.toContain(fixture.key);
@@ -76,7 +76,7 @@ test('answers with the projects of the fixture, without the key', async () => {
 
 test('says when the key is missing or refused, without repeating it', async () => {
   expect((await answerProjects({})).status).toBe(503);
-  const refused = await answerProjects({ GITHUB_TOKEN: 'wrong-key', GITHUB_FIXTURE: fixture });
+  const refused = await answerProjects({ GITHUB_TOKEN: 'wrong-key', GITHUB_FIXTURE: JSON.stringify(fixture) });
   expect(refused.status).toBe(502);
   expect(await refused.text()).not.toContain('wrong-key');
 });

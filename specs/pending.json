@@ -1,1 +1,11 @@
-[]
+[
+  "A project page lists its issues and pull requests with their status",
+  "A project page can be searched by title or number",
+  "A project page can be filtered by type and status",
+  "A project page says when nothing matches and clears the filters",
+  "A project page says when it is loading and when it is empty",
+  "A project page says why it failed and lets the reader try again",
+  "A project is only shown to a signed-in device",
+  "A project with many issues shows them 50 at a time",
+  "A project page is accessible in light and dark and fits the screen"
+]

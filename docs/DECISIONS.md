@@ -2,6 +2,7 @@
 
 One line per choice, newest first: date, choice, reason, how to go back.
 
+- Install: a web app manifest and PNG icons, no service worker, so no server answer is ever stored for offline use and a new version arrives at the next opening. To go back, add a service worker that caches the static files only.
 - GitHub: read through its REST API at each request, with no cache and no library, for the repositories the key's owner owns. One request per repository and per 100 issues; the free plan of Cloudflare allows 50 per request. To go back, change `worker/github/`.
 - Sign-in: passkeys are checked by our own short code with Web Crypto (no library, no attestation), and a session lasts 30 days. To go back, use a WebAuthn library in `worker/auth/`.
 - Start: React and Vite for the interface, Cloudflare Workers for the API and the hosting, all free. To change host, only `cloudflare.config.ts`, `worker/index.ts` and `worker/data/` need rewriting.

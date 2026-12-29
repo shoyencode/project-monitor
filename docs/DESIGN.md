@@ -1,7 +1,36 @@
 # Design
 
-- Phone first, then large screens.
+Direction: a calm status board. Neutral surfaces, one blue accent, and one card per project that answers "where does it
+stand?" without opening it.
+
+Mockups (Claude Design, private to the owner, invented data): https://claude.ai/artifact/WVqyuProQzvwrwyFysyipt
+
+## Rules
+
+- Phone first, then large screens: cards sit in one column, then as many as fit.
 - Colors, spacing and sizes: the variables of `src/style.css`. A new value goes there, never in a component.
 - Light and dark, following the setting of the device.
 - Every screen handles three states: empty, loading, failed. An error says what to do.
-- Accessibility: AA contrast, touch targets of 24 px or more, visible focus, reduced motion when the device asks for it.
+- Accessibility: AA contrast, touch targets of 24 px or more (buttons and fields use `--target-size`), visible focus,
+  reduced motion when the device asks for it.
+
+## Screens
+
+- Sign-in: one centered panel (`--panel-width`) with the passkey button first, then "Set up this device", which asks for
+  the setup code.
+- Dashboard: the "Projects" heading and "Sign out", then the cards. A card holds the name, the state, the current work,
+  a progress bar and the counts of issues done and left.
+- Loading shows the outline of the cards with a text. Empty and failed show one panel with a sentence; failed has
+  "Try again".
+
+## Components
+
+- State: a rounded label with a symbol and a word, never color alone. In progress ◐ `progress`, Blocked ■ `blocked`,
+  To do ○ `todo`, Done ✓ `done`. Symbols are hidden from screen readers.
+- Primary button: `--accent` with `--on-accent`. Other buttons: transparent with `--control-border`.
+- `--border` is decorative: anything a reader must see to use a control takes `--control-border`.
+
+## Choices
+
+- System font: nothing to download, and it looks native once installed. To change it, set `font-family` in `:root`.
+- Blue accent: close to the blue of the application icon (`#1d4ed8`), not identical. To change it, edit `--accent` and the `progress` colors.

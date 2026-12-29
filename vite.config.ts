@@ -5,5 +5,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig(({ mode }) => ({
   // Unit tests run in plain Node: the Cloudflare plugin is only needed to serve and build the application.
   plugins: mode === 'test' ? [react()] : [react(), cloudflare()],
-  test: { include: ['src/**/*.test.{ts,tsx}', 'worker/**/*.test.ts'] },
+  test: {
+    include: ['src/**/*.test.{ts,tsx}', 'worker/**/*.test.ts'],
+    css: { include: /style\.css/ }, // src/style.test.ts reads the colors.
+  },
 }));

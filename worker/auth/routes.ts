@@ -13,6 +13,7 @@ import {
 const COOKIE = '__Host-session';
 const CHALLENGE_LIFE = 5 * 60_000;
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
+const SETUP_CODE_LENGTH = 16;
 
 type Body = Record<string, unknown>;
 type Context = { store: AuthStore; setupCode: string | undefined; url: URL };
@@ -39,10 +40,14 @@ async function openSession(store: AuthStore) {
   return withSessionCookie(token, SESSION_SECONDS);
 }
 
-/** Without the SETUP_CODE secret, nobody can register. Hashes are compared, in constant time. */
+/** Without a long enough SETUP_CODE secret, nobody can register. Hashes are compared, in constant time. */
 async function checkSetupCode(code: unknown, setupCode: string | undefined) {
-  if (!setupCode) throw new Refused('Setting up a device is closed: the server has no setup code.', 403);
-  const [given, expected] = await Promise.all([sha256(String(code)), sha256(setupCode)]);
+  if (!setupCode || setupCode.trim().length < SETUP_CODE_LENGTH) {
+    const reason = `the server needs a setup code of at least ${SETUP_CODE_LENGTH} characters.`;
+    throw new Refused(`Setting up a device is closed: ${reason}`, 403);
+  }
+  // Anything but text is compared as an empty code, which is always wrong.
+  const [given, expected] = await Promise.all([sha256(typeof code === 'string' ? code : ''), sha256(setupCode)]);
   if (given.reduce((difference, byte, i) => difference | (byte ^ (expected[i] ?? 0)), 0) !== 0) {
     throw new Refused('That setup code is wrong.', 403);
   }

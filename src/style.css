@@ -1,7 +1,43 @@
 :root {
-  --background: #ffffff;
-  --text: #1f2937;
-  --accent: #1d4ed8;
+  --background: #f6f7f9;
+  --surface: #ffffff;
+  --text: #171b26;
+  --muted: #535b6b;
+  --border: #d9dde5;
+  --control-border: #6e7687;
+  --accent: #2f4bd8;
+  --on-accent: #ffffff;
+  --progress-background: #e4e9ff;
+  --progress-text: #2234a8;
+  --blocked-background: #fde8e4;
+  --blocked-text: #9b2c13;
+  --todo-background: #eceef2;
+  --todo-text: #454c5c;
+  --done-background: #e0f3e8;
+  --done-text: #175c38;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  --text-small: 0.8125rem;
+  --text-medium: 0.875rem;
+  --text-base: 1rem;
+  --text-large: 1.125rem;
+  --text-title: 1.75rem;
+
+  --radius-small: 0.5rem;
+  --radius: 0.75rem;
+  --radius-round: 62.5rem;
+  --target-size: 2.75rem;
+  --bar-height: 0.375rem;
+  --card-min-width: 17.5rem;
+  --panel-width: 22.5rem;
+  --content-width: 60rem;
+
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
@@ -9,9 +45,22 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #111827;
-    --text: #f3f4f6;
-    --accent: #93c5fd;
+    --background: #0e1116;
+    --surface: #171b22;
+    --text: #eceef2;
+    --muted: #a8b0bf;
+    --border: #2b313c;
+    --control-border: #747d8f;
+    --accent: #9db0ff;
+    --on-accent: #0e1116;
+    --progress-background: #1f2a55;
+    --progress-text: #c3cdff;
+    --blocked-background: #45201a;
+    --blocked-text: #ffc0b1;
+    --todo-background: #262b35;
+    --todo-text: #c9cfda;
+    --done-background: #153524;
+    --done-text: #a6e6c3;
   }
 }
 
@@ -22,9 +71,13 @@ body {
 }
 
 main {
-  max-width: 60rem;
+  max-width: var(--content-width);
   margin: 0 auto;
-  padding: 1.5rem;
+  padding: var(--space-5);
+}
+
+a {
+  color: inherit;
 }
 
 :focus-visible {

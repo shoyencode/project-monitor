@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Dashboard } from './Dashboard';
 import { post } from './passkey';
 import { SignIn } from './SignIn';
 
@@ -21,6 +22,8 @@ export function App() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const showSignIn = useCallback(() => setState('signed-out'), []);
 
   if (state === 'signed-out') return <SignIn onSignedIn={() => setState('signed-in')} />;
   if (state === 'loading') {
@@ -56,6 +59,7 @@ export function App() {
           Sign out
         </button>
       </header>
+      <Dashboard onSignedOut={showSignIn} />
     </main>
   );
 }

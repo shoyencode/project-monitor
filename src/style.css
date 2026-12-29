@@ -154,3 +154,136 @@ button.primary {
   background: var(--blocked-background);
   color: var(--blocked-text);
 }
+
+header {
+  margin-bottom: var(--space-4);
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--text-large);
+  overflow-wrap: anywhere;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min-width), 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.card p {
+  margin: 0;
+}
+
+.card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.state {
+  display: inline-flex;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-round);
+  font-size: var(--text-medium);
+  font-weight: 600;
+}
+
+.progress {
+  background: var(--progress-background);
+  color: var(--progress-text);
+}
+
+.blocked {
+  background: var(--blocked-background);
+  color: var(--blocked-text);
+}
+
+.todo {
+  background: var(--todo-background);
+  color: var(--todo-text);
+}
+
+.done {
+  background: var(--done-background);
+  color: var(--done-text);
+}
+
+.work {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.work p {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.work ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work a,
+.work > span {
+  display: block;
+  padding: var(--space-2) 0;
+}
+
+.bar {
+  height: var(--bar-height);
+  overflow: hidden;
+  border-radius: var(--radius-round);
+  background: var(--border);
+}
+
+.bar div {
+  height: 100%;
+  background: var(--accent);
+}
+
+.counts {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: var(--text-medium);
+}
+
+.notice {
+  align-items: center;
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+}
+
+.outline div {
+  width: 40%;
+  height: var(--space-5);
+  border-radius: var(--radius-small);
+  background: var(--border);
+}
+
+.outline div + div {
+  width: 80%;
+  height: var(--space-4);
+}
+
+.outline div:last-child {
+  width: 100%;
+  height: var(--bar-height);
+  margin-top: var(--space-5);
+}

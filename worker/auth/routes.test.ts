@@ -94,10 +94,10 @@ describe('sign-in', () => {
     expect(cookie).toContain('HttpOnly; Secure; SameSite=Strict');
 
     const headers = { origin, cookie: cookie.split(';')[0] ?? '' };
-    const projects = () => respond(new Request(`${origin}/api/projects`, { headers }), store);
-    expect((await projects()).status).toBe(404);
+    const unknown = () => respond(new Request(`${origin}/api/nothing`, { headers }), store);
+    expect((await unknown()).status).toBe(404);
     await respond(new Request(`${origin}/api/auth/sign-out`, { method: 'POST', headers }), store);
-    expect((await projects()).status).toBe(401);
+    expect((await unknown()).status).toBe(401);
   });
 
   test.each([

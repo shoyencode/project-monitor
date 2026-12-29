@@ -8,3 +8,12 @@ Private read-only dashboard to follow the progress of projects and their issues.
 - How the agents work: [CLAUDE.md](CLAUDE.md)
 
 To try it on a computer, with Node 22 or later: `npm ci`, then `npm run dev`.
+
+## Setting up sign-in online
+
+Once for staging (`project-monitor-staging`) and once for production (`project-monitor`):
+
+1. Make a long random code and keep it in a password manager (20 characters or more).
+2. In the Cloudflare dashboard: Workers & Pages, the application, Settings, Variables and Secrets, Add.
+3. Type **Secret**, name `SETUP_CODE`, value: the code. Then **Deploy**.
+4. Open the application on each device, choose "Set up this device" and enter the code.

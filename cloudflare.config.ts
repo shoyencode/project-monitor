@@ -1,4 +1,4 @@
-import { defineConfig } from 'cf/config';
+import { bindings, defineConfig } from 'cf/config';
 import app from './app.json' with { type: 'json' };
 import * as entrypoint from './worker/index.ts' with { type: 'cf-worker' };
 
@@ -12,9 +12,13 @@ export default defineConfig(({ mode }) => {
       compatibilityDate: '2026-12-17',
       assets: { notFoundHandling: 'single-page-application' },
       observability: { enabled: true },
-      // To add a database, import { bindings } from 'cf/config' and declare it here. The first deployment creates it,
-      // and every deployment applies the SQL files of migrations/. The fixed id is the one of scripts/db.sh.
-      // env: { DB: bindings.d1(mode === 'dev' ? { id: '00000000-0000-4000-8000-000000000000' } : { name: `${name}-db` }) },
+      env: {
+        // The first deployment creates the database, and every deployment applies the SQL files of migrations/.
+        // The fixed id is the one of scripts/db.sh.
+        DB: bindings.d1(mode === 'dev' ? { id: '00000000-0000-4000-8000-000000000000' } : { name: `${name}-db` }),
+        // Online, SETUP_CODE is a secret set by hand in Cloudflare. It is never written here.
+        ...(mode === 'dev' ? { SETUP_CODE: bindings.text('local-setup-code') } : {}),
+      },
     },
   };
 });

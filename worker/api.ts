@@ -1,6 +1,14 @@
-/** Entry point of the API. Everything under /api/ comes here; the rest is served as static files. */
-export function respond(request: Request): Response {
+import { handleAuth, isSignedIn } from './auth/routes';
+import type { AuthStore } from './data/auth';
+
+/**
+ * Entry point of the API. Everything under /api/ comes here; the rest is served as static files.
+ * Whatever is added below the session check is closed to visitors.
+ */
+export async function respond(request: Request, store: AuthStore, setupCode?: string): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === '/api/health') return Response.json({ ok: true });
+  if (pathname.startsWith('/api/auth/')) return handleAuth(request, store, setupCode);
+  if (!(await isSignedIn(request, store))) return Response.json({ error: 'Sign in first' }, { status: 401 });
   return Response.json({ error: 'Unknown address' }, { status: 404 });
 }

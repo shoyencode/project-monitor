@@ -161,6 +161,30 @@ function toolWaits({ repositories, pulls }: Fixture, asked: string) {
   return { data: { viewer: { login: 'owner', repository } } };
 }
 
+/** The answer of the query of a project page (project.ts). The fixture fits in one page. */
+function project({ issues }: Fixture, asked: string, { owner, name }: { owner: string; name: string }) {
+  const listed = [...((issues[`${owner}/${name}`] ?? []) as Issue[])].sort((a, b) => b.number - a.number);
+  const list = (pull: boolean) => ({
+    pageInfo: { hasNextPage: false, endCursor: null },
+    nodes: listed
+      .filter((item) => !!item.pull_request === pull)
+      .map(({ number, title, html_url, state, state_reason, draft, labels, pull_request }) => ({
+        number,
+        title,
+        url: html_url,
+        state: pull_request?.merged_at ? 'MERGED' : state.toUpperCase(),
+        ...(pull
+          ? { isDraft: !!draft }
+          : { stateReason: state_reason?.toUpperCase() ?? null, labels: { nodes: labels } }),
+      })),
+  });
+  const repository = {
+    ...(asked.includes('issues(') && { issues: list(false) }),
+    ...(asked.includes('pullRequests(') && { pullRequests: list(true) }),
+  };
+  return { data: { repository } };
+}
+
 /** Stands in for GitHub in dev mode, so that the tests need neither a real key nor the network. */
 export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHubFetch {
   const { waited } = followed;
@@ -179,7 +203,8 @@ export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHub
     if (headers.authorization !== `Bearer ${fixture.key}`) return new Response(null, { status: 401 });
     const { pathname, searchParams } = new URL(url.slice(API.length), API);
     if (pathname === '/graphql') {
-      const asked = JSON.parse(body as string).query as string;
+      const { query: asked, variables } = JSON.parse(body as string);
+      if (asked.startsWith('query Project')) return Response.json(project(fixture, asked, variables));
       // It has no pull request beyond those of its history, which are all read with it.
       if (asked.startsWith('query WaitedPulls')) return Response.json({ data: {} });
       if (asked.startsWith('query ToolWaits')) return Response.json(toolWaits(fixture, asked));

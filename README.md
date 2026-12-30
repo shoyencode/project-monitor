@@ -82,10 +82,11 @@ the device. For staging, use `project-monitor-staging` and `project-monitor-stag
 
 Use this when a new version of production is broken. The first version has no earlier one: ask the agents for a fix.
 
-1. Note the date of the newest release, on the **Releases** page of the repository on GitHub.
+1. On GitHub, open the pull request of the newest version and note the date and time at which it was merged. Do not use
+   the date on the **Releases** page: the release is written after the new version is already online.
 2. In Cloudflare: **Workers & Pages**, `project-monitor`, **Deployments**. Find the version that was in use just before
-   that date, open its menu with three dots and select **Rollback**. A change of secret also appears as a version, so
-   go by the date, not by the position in the list.
+   that time, open its menu with three dots and select **Rollback**. A change of secret also appears as a version, so
+   go by the time, not by the position in the list.
 3. **If Cloudflare says that secrets have changed, cancel.** Going on would bring back the old values: an old setup code
    that lets someone register, or a GitHub key that you removed. Ask the agents to release a fixed version instead.
 4. Open the application and check that you can sign in. Then, under **Variables and Secrets**, check that there is no

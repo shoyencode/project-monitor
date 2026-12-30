@@ -129,6 +129,18 @@ function eventsOf(project: string, field: List, item: Item) {
   return events;
 }
 
+/** The number, title and address of pull requests that no list has given: `p0`, `p1`… answer `$id0` and `$n0`… */
+export function waitedPulls(count: number) {
+  const indexes = Array.from({ length: count }, (_, i) => i);
+  const variables = indexes.map((i) => `$id${i}: ID!, $n${i}: Int!`).join(', ');
+  const fields = indexes.map(
+    (i) => `p${i}: node(id: $id${i}) { ... on Repository { name pullRequest(number: $n${i}) { number title url } } }`,
+  );
+  return `query WaitedPulls(${variables}) {\n${fields.join('\n')}\n}`;
+}
+
+type Waited = { name: string; pullRequest: { title: string; url: string } | null } | null;
+
 type Pending = { id: string; project: string; field: List; cursor: string; oldest: string };
 
 /** The stored pull requests with something said since a time. */
@@ -209,9 +221,48 @@ export async function readHistory(key: string, post: GitHubPost, stored?: ReadSt
 
   // Older than all that is shown, a stored fact adds no line. The statistics need the last 30 days anyway.
   const shown = events.length === SHOWN ? Date.parse((events.at(-1) as HistoryEvent).at) : 0;
-  const found = (await stored(Math.min(shown, now - STATS_PERIOD))).filter(({ repoId }) => followed.has(repoId));
+  const found = (await stored(Math.min(shown, now - STATS_PERIOD)))
+    .filter(({ repoId }) => followed.has(repoId))
+    .map((pull) => ({ ...pull, waits: waitsOf(pull) }));
+
+  // A status of the gate does not change the date of its pull request: a list may not have been read down to it.
+  // No more pull requests than lines can show, the latest first.
+  const latest = ({ waits }: (typeof found)[number]) =>
+    Math.max(
+      0,
+      ...waits.flatMap(({ since, until, approved }) => (approved && until !== null ? [since, until] : [since])),
+    );
+  const unread = found
+    .filter((pull) => !pulls.has(`${pull.repoId} ${pull.number}`) && pull.waits.length && latest(pull) >= shown)
+    .sort((a, b) => latest(b) - latest(a))
+    .slice(0, SHOWN);
+  if (unread.length && requests++ >= MAX_REQUESTS) partial = true;
+  else if (unread.length) {
+    const nodes = new Map([...ids].map(([node, repoId]) => [repoId, node]));
+    const variables = Object.fromEntries(
+      unread.flatMap(({ repoId, number }, i) => [
+        [`id${i}`, nodes.get(repoId) as string],
+        [`n${i}`, number],
+      ]),
+    );
+    try {
+      const data = await query<Record<string, Waited>>(key, post, waitedPulls(unread.length), variables);
+      unread.forEach(({ repoId, number }, i) => {
+        const answer = data[`p${i}`];
+        if (!answer?.pullRequest) partial = true;
+        else {
+          const { title, url } = answer.pullRequest;
+          pulls.set(`${repoId} ${number}`, { project: answer.name, title, url });
+        }
+      });
+    } catch {
+      // The rest of the history is still shown.
+      partial = true;
+    }
+  }
+
   const waits = found.flatMap((pull) => {
-    const own = waitsOf(pull);
+    const own = pull.waits;
     const seen = pulls.get(`${pull.repoId} ${pull.number}`);
     if (!seen) return own;
     const event = (kind: Kind, at: number): HistoryEvent => ({

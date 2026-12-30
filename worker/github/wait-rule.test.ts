@@ -108,3 +108,20 @@ test('counts in full a wait that started before the 30 days and ended inside the
   const wait = { since: 60 * day, until: 75 * day, approved: true };
   expect(waitStats([wait], 100 * day)).toEqual({ count: 1, median: 15 * day, longest: 15 * day });
 });
+
+test('keeps waiting when changes are requested on another commit', () => {
+  const facts = [fact(1, 'waiting', 'b'), fact(2, 'changes_requested'), fact(3, 'approved', 'b')];
+  expect(past(facts, ['a', 'b'], ['a', 'b'])).toEqual([[1, 3, true]]);
+  expect(since(facts.slice(0, 2), ['a', 'b'])).toBe(1);
+});
+
+test('ends a wait at a newer commit that a force push removed since', () => {
+  const facts = [fact(1, 'waiting'), fact(2, 'waiting', 'b'), fact(3, 'force_pushed'), fact(4, 'checking', 'c')];
+  expect(past(facts, ['a', 'c'], ['b', 'c'])).toEqual([
+    [1, 2, false],
+    [2, 3, false],
+  ]);
+  // A removed commit the gate spoke of before the wait is an older one.
+  const older = [fact(1, 'checking', 'x'), fact(2, 'waiting'), fact(3, 'success', 'x')];
+  expect(past(older, ['a'], ['x', 'a'])).toEqual([[2, null, false]]);
+});

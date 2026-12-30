@@ -23,9 +23,9 @@ export function waitingSince({ facts, shas }: OpenPull) {
       closed = true;
       since = null;
     } else if (kind === 'reopened') closed = false;
-    else if (kind === 'force_pushed' || kind === 'changes_requested') since = null;
-    // The gate ignores an approval of another commit, so the pull request still waits.
-    else if (kind === 'approved' && sha === head) since = null;
+    else if (kind === 'force_pushed') since = null;
+    // A verdict on another commit is not about this wait: the pull request still waits.
+    else if ((kind === 'approved' || kind === 'changes_requested') && sha === head) since = null;
   }
   return since;
 }
@@ -47,6 +47,8 @@ export function waitsOf({ facts, shas, heads, others }: StoredPull): PastWait[] 
   const waits: PastWait[] = [];
   let waiting: { since: number; sha: string } | null = null;
   let closed = false;
+  const firstStatus = (sha: string) =>
+    Math.min(...facts.filter((fact) => fact.source === 'status' && fact.sha === sha).map(({ at }) => at));
   const end = (at: number, approved = false) => {
     if (waiting) waits.push({ since: waiting.since, until: at, approved });
     waiting = null;
@@ -55,9 +57,11 @@ export function waitsOf({ facts, shas, heads, others }: StoredPull): PastWait[] 
     if (source === 'status') {
       if (closed || at < opened || !sha || (elsewhere.has(sha) && !own.has(sha))) continue;
       if (waiting && sha !== waiting.sha) {
-        // A status of an older commit is not about this wait.
+        // A status of an older commit is not about this wait. A commit no longer in the list is a newer one if it
+        // was a head here and the gate first spoke of it during this wait.
         const waited = shas.indexOf(waiting.sha);
-        if (waited >= 0 && shas.indexOf(sha) <= waited) continue;
+        const removed = !shas.includes(sha) && heads.includes(sha) && firstStatus(sha) > waiting.since;
+        if (waited >= 0 && !removed && shas.indexOf(sha) <= waited) continue;
         end(at);
       }
       if (kind === 'waiting') waiting ??= { since: at, sha };
@@ -66,8 +70,9 @@ export function waitsOf({ facts, shas, heads, others }: StoredPull): PastWait[] 
       closed = true;
       end(at);
     } else if (kind === 'reopened') closed = false;
-    else if (kind === 'force_pushed' || kind === 'changes_requested') end(at);
-    else if (kind === 'approved' && sha === waiting?.sha) end(at, true);
+    else if (kind === 'force_pushed') end(at);
+    else if ((kind === 'approved' || kind === 'changes_requested') && sha === waiting?.sha)
+      end(at, kind === 'approved');
   }
   if (waiting) waits.push({ since: waiting.since, until: null, approved: false });
   return waits;

@@ -64,7 +64,7 @@ export async function query<Data>(
   key: string,
   post: GitHubPost,
   text: string,
-  variables: Record<string, string | null>,
+  variables: Record<string, string | number | null>,
 ) {
   const response = await post(`${API}/graphql`, {
     method: 'POST',

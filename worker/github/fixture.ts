@@ -180,6 +180,8 @@ export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHub
     const { pathname, searchParams } = new URL(url.slice(API.length), API);
     if (pathname === '/graphql') {
       const asked = JSON.parse(body as string).query as string;
+      // It has no pull request beyond those of its history, which are all read with it.
+      if (asked.startsWith('query WaitedPulls')) return Response.json({ data: {} });
       if (asked.startsWith('query ToolWaits')) return Response.json(toolWaits(fixture, asked));
       return Response.json(asked.startsWith('query History') ? history(fixture) : overview(fixture));
     }

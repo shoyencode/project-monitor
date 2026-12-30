@@ -18,7 +18,6 @@ const stamp = (page: Page) => page.getByText(/^Updated at /);
 const refresh = (page: Page) => page.getByRole('button', { name: 'Refresh', exact: true });
 const waits = (page: Page) => page.getByRole('region', { name: 'Waiting for your approval' });
 const card = (page: Page, name = 'alpha') => page.getByRole('article', { name });
-const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
 
 /** Short real wait, for what must not happen. The browser's clock does not move with it. */
 const settle = (page: Page) => page.waitForTimeout(500);
@@ -387,7 +386,7 @@ test('Reading again after the session ended shows the sign-in screen', async ({ 
   const signInButton = page.getByRole('button', { name: 'Sign in with a passkey' });
   const again = async () => {
     await signInButton.click();
-    await expect(heading(page, 'Projects')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   };
 
   await page.context().clearCookies();

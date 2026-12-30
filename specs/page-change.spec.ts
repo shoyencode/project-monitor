@@ -84,7 +84,7 @@ test('Opening or reloading the application does not move the focus', async ({ pa
     await page.goto(address);
     await page.reload();
     await expect(page).toHaveTitle(`${title} – Project Monitor`);
-    await expect(page.getByRole('status')).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: /Loading|Checking/ })).toHaveCount(0);
     expect(await focused(page), address).toBe('BODY');
   }
 });

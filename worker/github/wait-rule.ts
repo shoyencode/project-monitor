@@ -11,8 +11,18 @@ export function waits(facts: Fact[]): Wait[] {
     if (open) found.push({ start: open.start, end, by });
     open = undefined;
   };
+  // A commit can also belong to another pull request: what the gate says of an older one is not about this one.
+  let head: string | null | undefined;
+  const older = new Set<string | null>();
   for (const { source, kind, sha, at } of [...facts].sort((a, b) => a.at - b.at || a.githubId - b.githubId)) {
-    if (source === 'status' && open && sha !== open.sha) close(at, 'new-commit');
+    if (source === 'status') {
+      if (older.has(sha)) continue;
+      if (head !== undefined && sha !== head) {
+        older.add(head);
+        close(at, 'new-commit');
+      }
+      head = sha;
+    }
     if (kind === 'waiting') open ??= { start: at, sha };
     else if (kind === 'failure' || kind === 'changes_requested') close(at, 'sent-back');
     // The gate ignores an approval of another commit, so the pull request still waits.

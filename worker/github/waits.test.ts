@@ -117,3 +117,10 @@ test('ends a wait on a failure, requested changes, a new commit or a closing, an
     [7, 8, 'closed'],
   ]);
 });
+
+test('ignores what the gate says later about an older commit, which another pull request may hold', () => {
+  const facts = [fact(1, 'waiting'), fact(2, 'checking', 'b'), fact(3, 'waiting', 'b'), fact(4, 'success')];
+  const ended = { start: 1, end: 2, by: 'new-commit' };
+  expect(waits(facts)).toEqual([ended, { start: 3, end: null, by: null }]);
+  expect(waits([...facts, fact(5, 'approved', 'b')])).toEqual([ended, { start: 3, end: 5, by: 'approved' }]);
+});

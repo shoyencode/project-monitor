@@ -120,17 +120,15 @@ async function readPull(repository: Repository, pull: Change, sync: RepoSync, no
   const events = [event('opened', pull.created_at)];
   if (pull.closed_at) events.push(event(pull.merged_at ? 'merged' : 'closed', pull.closed_at));
   batch.facts.push(...events);
-  // Only an open pull request can be waiting. If it is opened again later, its whole history is read then.
-  if (!pull.closed_at) {
-    const history = await read<IssueEvent>(`${base}/issues/${pull.number}/events?per_page=100`);
-    batch.facts.push(
-      ...history.flatMap<Fact>(({ id, event, created_at }) => {
-        const kind = EVENTS.get(event);
-        const at = Date.parse(created_at);
-        return kind ? [{ ...fact, source: 'pull', githubId: id, sha: null, kind, at }] : [];
-      }),
-    );
-  }
+  // A pull request now closed may have been opened again and waited since the last reading.
+  const history = await read<IssueEvent>(`${base}/issues/${pull.number}/events?per_page=100`);
+  batch.facts.push(
+    ...history.flatMap<Fact>(({ id, event, created_at }) => {
+      const kind = EVENTS.get(event);
+      const at = Date.parse(created_at);
+      return kind ? [{ ...fact, source: 'pull', githubId: id, sha: null, kind, at }] : [];
+    }),
+  );
   const reviews = await read<Review>(`${base}/pulls/${pull.number}/reviews?per_page=100`);
   batch.facts.push(
     ...reviews.flatMap<Fact>(({ id, state, commit_id, submitted_at, user }) => {

@@ -125,3 +125,8 @@ test('ends a wait at a newer commit that a force push removed since', () => {
   const older = [fact(1, 'checking', 'x'), fact(2, 'waiting'), fact(3, 'success', 'x')];
   expect(past(older, ['a'], ['x', 'a'])).toEqual([[2, null, false]]);
 });
+
+test('keeps the wait of a pull request opened again, asked and merged', () => {
+  const facts = ['opened', 'closed', 'reopened', 'waiting', 'approved', 'merged'] as const;
+  expect(past(facts.map((kind, i) => fact(i + 1, kind)))).toEqual([[4, 5, true]]);
+});

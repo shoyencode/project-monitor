@@ -1321,5 +1321,217 @@
       ],
       "pulls": []
     }
+  },
+  "waited": {
+    "now": "2027-02-15T00:00:00Z",
+    "approvals": {
+      "owner/gamma": [
+        {
+          "number": 201,
+          "created_at": "2027-02-01T09:00:00Z",
+          "updated_at": "2027-02-01T10:10:00Z",
+          "closed_at": "2027-02-01T10:10:00Z",
+          "merged_at": "2027-02-01T10:10:00Z",
+          "commits": ["w201"],
+          "reviews": [
+            {
+              "id": 5201,
+              "state": "APPROVED",
+              "commit_id": "w201",
+              "submitted_at": "2027-02-01T10:10:00Z",
+              "user": {
+                "login": "owner"
+              }
+            }
+          ]
+        },
+        {
+          "number": 202,
+          "created_at": "2027-02-02T09:00:00Z",
+          "updated_at": "2027-02-02T10:30:00Z",
+          "closed_at": "2027-02-02T10:30:00Z",
+          "merged_at": "2027-02-02T10:30:00Z",
+          "commits": ["w202"],
+          "reviews": [
+            {
+              "id": 5202,
+              "state": "APPROVED",
+              "commit_id": "w202",
+              "submitted_at": "2027-02-02T10:30:00Z",
+              "user": {
+                "login": "owner"
+              }
+            }
+          ]
+        },
+        {
+          "number": 203,
+          "created_at": "2027-02-03T09:00:00Z",
+          "updated_at": "2027-02-03T11:00:00Z",
+          "closed_at": "2027-02-03T11:00:00Z",
+          "merged_at": null,
+          "commits": ["w203"],
+          "reviews": []
+        },
+        {
+          "number": 204,
+          "created_at": "2027-02-04T09:00:00Z",
+          "updated_at": "2027-02-04T15:00:00Z",
+          "closed_at": "2027-02-04T15:00:00Z",
+          "merged_at": "2027-02-04T15:00:00Z",
+          "commits": ["w204"],
+          "reviews": [
+            {
+              "id": 5204,
+              "state": "APPROVED",
+              "commit_id": "w204",
+              "submitted_at": "2027-02-04T15:00:00Z",
+              "user": {
+                "login": "owner"
+              }
+            }
+          ]
+        },
+        {
+          "number": 205,
+          "created_at": "2027-01-01T09:00:00Z",
+          "updated_at": "2027-01-03T10:00:00Z",
+          "closed_at": "2027-01-03T10:00:00Z",
+          "merged_at": "2027-01-03T10:00:00Z",
+          "commits": ["w205"],
+          "reviews": [
+            {
+              "id": 5205,
+              "state": "APPROVED",
+              "commit_id": "w205",
+              "submitted_at": "2027-01-03T10:00:00Z",
+              "user": {
+                "login": "owner"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "statuses": {
+      "w201": [
+        {
+          "id": 6201,
+          "context": "gate",
+          "state": "pending",
+          "description": "Waiting for the approval of owner.",
+          "created_at": "2027-02-01T10:00:00Z",
+          "creator": {
+            "login": "github-actions[bot]"
+          }
+        }
+      ],
+      "w202": [
+        {
+          "id": 6202,
+          "context": "gate",
+          "state": "pending",
+          "description": "Waiting for the approval of owner.",
+          "created_at": "2027-02-02T10:00:00Z",
+          "creator": {
+            "login": "github-actions[bot]"
+          }
+        }
+      ],
+      "w203": [
+        {
+          "id": 6203,
+          "context": "gate",
+          "state": "pending",
+          "description": "Waiting for the approval of owner.",
+          "created_at": "2027-02-03T10:00:00Z",
+          "creator": {
+            "login": "github-actions[bot]"
+          }
+        },
+        {
+          "id": 7203,
+          "context": "gate",
+          "state": "failure",
+          "description": "To fix: 1 point(s).",
+          "created_at": "2027-02-03T11:00:00Z",
+          "creator": {
+            "login": "github-actions[bot]"
+          }
+        }
+      ],
+      "w204": [
+        {
+          "id": 6204,
+          "context": "gate",
+          "state": "pending",
+          "description": "Waiting for the approval of owner.",
+          "created_at": "2027-02-04T10:00:00Z",
+          "creator": {
+            "login": "github-actions[bot]"
+          }
+        }
+      ],
+      "w205": [
+        {
+          "id": 6205,
+          "context": "gate",
+          "state": "pending",
+          "description": "Waiting for the approval of owner.",
+          "created_at": "2027-01-01T10:00:00Z",
+          "creator": {
+            "login": "github-actions[bot]"
+          }
+        }
+      ]
+    },
+    "history": {
+      "owner/beta": {
+        "issues": [
+          {
+            "number": 1,
+            "title": "Waiting for an access",
+            "created_at": "2026-08-01T09:00:00Z",
+            "events": [
+              {
+                "event": "labeled",
+                "created_at": "2026-12-29T15:30:00Z",
+                "label": "blocked"
+              }
+            ]
+          }
+        ]
+      },
+      "owner/gamma": {
+        "issues": [
+          {
+            "number": 1,
+            "title": "Everything",
+            "created_at": "2026-08-01T09:00:00Z",
+            "events": [
+              {
+                "event": "closed",
+                "created_at": "2026-08-01T09:00:00Z",
+                "state_reason": "completed"
+              }
+            ]
+          }
+        ],
+        "pulls": [
+          {
+            "number": 201,
+            "title": "Timed change",
+            "created_at": "2026-08-01T09:00:00Z",
+            "events": []
+          },
+          {
+            "number": 203,
+            "title": "Returned change",
+            "created_at": "2026-08-01T09:00:00Z",
+            "events": []
+          }
+        ]
+      }
+    }
   }
 }

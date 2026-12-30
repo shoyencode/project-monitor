@@ -130,3 +130,11 @@ test('keeps the wait of a pull request opened again, asked and merged', () => {
   const facts = ['opened', 'closed', 'reopened', 'waiting', 'approved', 'merged'] as const;
   expect(past(facts.map((kind, i) => fact(i + 1, kind)))).toEqual([[4, 5, true]]);
 });
+
+test('ignores a later status of an older commit, also with no wait open or its commit since removed', () => {
+  const asked = [fact(1, 'checking', 'x'), fact(2, 'waiting')];
+  const approved = [...asked, fact(3, 'approved'), fact(4, 'waiting', 'x'), fact(5, 'merged')];
+  expect(past(approved, ['x', 'a'], ['x', 'a'], ['x'])).toEqual([[2, 3, true]]);
+  const rebased = [...asked, fact(3, 'checking', 'x'), fact(5, 'force_pushed')];
+  expect(past(rebased, ['c'], ['x', 'a', 'c'], ['x'])).toEqual([[2, 5, false]]);
+});

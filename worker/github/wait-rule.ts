@@ -47,8 +47,8 @@ export function waitsOf({ facts, shas, heads, others }: StoredPull): PastWait[] 
   const waits: PastWait[] = [];
   let waiting: { since: number; sha: string } | null = null;
   let closed = false;
-  const firstStatus = (sha: string) =>
-    Math.min(...facts.filter((fact) => fact.source === 'status' && fact.sha === sha).map(({ at }) => at));
+  // The commits in the order the gate first spoke of them since the last force push.
+  let spoken: string[] = [];
   const end = (at: number, approved = false) => {
     if (waiting) waits.push({ since: waiting.since, until: at, approved });
     waiting = null;
@@ -56,13 +56,13 @@ export function waitsOf({ facts, shas, heads, others }: StoredPull): PastWait[] 
   for (const { source, kind, sha, at } of [...facts].sort((a, b) => a.at - b.at || a.githubId - b.githubId)) {
     if (source === 'status') {
       if (closed || at < opened || !sha || (elsewhere.has(sha) && !own.has(sha))) continue;
-      if (waiting && sha !== waiting.sha) {
-        // A status of an older commit is not about this wait. A commit no longer in the list is a newer one if it
-        // was a head here and the gate first spoke of it during this wait.
-        const waited = shas.indexOf(waiting.sha);
-        const removed = !shas.includes(sha) && heads.includes(sha) && firstStatus(sha) > waiting.since;
-        if (waited >= 0 && !removed && shas.indexOf(sha) <= waited) continue;
-        end(at);
+      const last = spoken.at(-1);
+      if (sha !== last) {
+        // A status of an older commit, whether or not a wait is open, is not about this pull request now.
+        const before = !!last && shas.includes(sha) && shas.indexOf(sha) < shas.indexOf(last);
+        if (spoken.includes(sha) || before) continue;
+        spoken.push(sha);
+        if (waiting && waiting.sha !== sha) end(at);
       }
       if (kind === 'waiting') waiting ??= { since: at, sha };
       else if (kind === 'failure') end(at);
@@ -70,8 +70,11 @@ export function waitsOf({ facts, shas, heads, others }: StoredPull): PastWait[] 
       closed = true;
       end(at);
     } else if (kind === 'reopened') closed = false;
-    else if (kind === 'force_pushed') end(at);
-    else if ((kind === 'approved' || kind === 'changes_requested') && sha === waiting?.sha)
+    else if (kind === 'force_pushed') {
+      // A push back to an earlier commit counts again.
+      spoken = [];
+      end(at);
+    } else if ((kind === 'approved' || kind === 'changes_requested') && sha === waiting?.sha)
       end(at, kind === 'approved');
   }
   if (waiting) waits.push({ since: waiting.since, until: null, approved: false });

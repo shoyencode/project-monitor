@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { Pace } from './Pace';
 import type { Project } from './projects';
 
 const STATES = {
@@ -9,7 +10,7 @@ const STATES = {
 };
 
 export function ProjectCard({ project }: { project: Project }) {
-  const { name, state, currentWork, done, left } = project;
+  const { name, state, currentWork, done, left, pace } = project;
   const { symbol, tone, idle } = STATES[state];
   const title = useId();
   return (
@@ -47,6 +48,7 @@ export function ProjectCard({ project }: { project: Project }) {
         <span>{done} done</span>
         <span>{left} left</span>
       </p>
+      <Pace counts={pace} />
     </article>
   );
 }

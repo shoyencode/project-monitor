@@ -96,3 +96,30 @@ test('sends the key to GitHub only, and fails on a refusal or a partial answer',
   const partial: GitHubPost = async () => Response.json({ data: {}, errors: [{ message: 'private name' }] });
   await expect(readOverview('key', partial)).rejects.toThrow('GitHub answered 200');
 });
+
+test('counts the finished issues of each of the last 8 weeks, over every page', async () => {
+  const now = Date.parse('2026-06-30T12:00:00Z');
+  vi.useFakeTimers({ now });
+  const ago = (days: number, stateReason = 'COMPLETED') => ({
+    stateReason,
+    closedAt: new Date(now - days * 24 * 60 * 60 * 1000).toISOString(),
+  });
+  const first = [ago(-0.01), ago(6.9), ago(7), ago(1, 'NOT_PLANNED'), ago(55.9), ago(56)];
+  const node = {
+    id: '1',
+    left: { totalCount: 0 },
+    blocked: { totalCount: 0 },
+    inProgress: { nodes: [] },
+    closed: { nodes: first, pageInfo: { hasNextPage: true, endCursor: 'next' } },
+  };
+  const post: GitHubPost = async (_url, { body }) => {
+    if (JSON.parse(body).query.startsWith('query MoreClosed'))
+      return Response.json({ data: { r0: { closed: { nodes: [ago(8)], pageInfo: { hasNextPage: false } } } } });
+    const pageInfo = { hasNextPage: false };
+    return Response.json({ data: { viewer: { repositories: { nodes: [node], pageInfo } } } });
+  };
+  const [project] = await readOverview('key', post);
+  vi.useRealTimers();
+  expect(project?.pace).toEqual([1, 0, 0, 0, 0, 0, 2, 2]);
+  expect(project?.done).toBe(6);
+});

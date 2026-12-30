@@ -11,7 +11,7 @@ export type GitHubPost = (
 ) => Promise<Response>;
 
 type Page = { hasNextPage: boolean; endCursor: string | null };
-type Closed = { nodes: { stateReason: string | null }[]; pageInfo: Page };
+type Closed = { nodes: { stateReason: string | null; closedAt?: string }[]; pageInfo: Page };
 type Repository = {
   id: string;
   name: string;
@@ -23,7 +23,7 @@ type Repository = {
 };
 type Repositories = { viewer: { repositories: { nodes: Repository[]; pageInfo: Page } } };
 
-const CLOSED = 'pageInfo { hasNextPage endCursor } nodes { stateReason }';
+const CLOSED = 'pageInfo { hasNextPage endCursor } nodes { stateReason closedAt }';
 
 export const REPOSITORIES = `query Repositories($after: String) {
   viewer {
@@ -68,7 +68,21 @@ async function query<Data>(key: string, post: GitHubPost, text: string, variable
   return data;
 }
 
-/** The rules for the state and the counts are in docs/DECISIONS.md. */
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const WEEKS = 8;
+
+/** How many of these dates fall in each of the last 8 periods of 7 days, the oldest period first. */
+function perWeek(dates: string[], now: number) {
+  const counts: number[] = Array(WEEKS).fill(0);
+  for (const date of dates) {
+    // GitHub's clock may be slightly ahead of ours.
+    const index = WEEKS - 1 - Math.floor(Math.max(0, now - Date.parse(date)) / WEEK);
+    if (index >= 0) counts[index] = (counts[index] as number) + 1;
+  }
+  return counts;
+}
+
+/** The rules for the state, the counts and the pace are in docs/DECISIONS.md. */
 export async function readOverview(key: string, post: GitHubPost) {
   const repositories: Repository[] = [];
   let after: string | null = null;
@@ -80,12 +94,15 @@ export async function readOverview(key: string, post: GitHubPost) {
   } while (after);
 
   const done = new Map<string, number>();
+  const closings = new Map<string, string[]>();
   let pending = repositories.map(({ id, closed }) => ({ id, closed }));
   while (pending.length) {
     const next: { id: string; cursor: string }[] = [];
     for (const { id, closed } of pending) {
-      const completed = closed.nodes.filter(({ stateReason }) => stateReason !== 'NOT_PLANNED').length;
-      done.set(id, (done.get(id) ?? 0) + completed);
+      const completed = closed.nodes.filter(({ stateReason }) => stateReason !== 'NOT_PLANNED');
+      done.set(id, (done.get(id) ?? 0) + completed.length);
+      const dates = completed.flatMap(({ closedAt }) => closedAt ?? []);
+      closings.set(id, (closings.get(id) ?? []).concat(dates));
       if (closed.pageInfo.hasNextPage && closed.pageInfo.endCursor)
         next.push({ id, cursor: closed.pageInfo.endCursor });
     }
@@ -103,10 +120,12 @@ export async function readOverview(key: string, post: GitHubPost) {
     }
   }
 
+  const now = Date.now();
   return repositories.map(({ id, name, url, left, blocked, inProgress }) => {
     let state = left.totalCount ? 'To do' : 'Done';
     if (inProgress.nodes.length) state = 'In progress';
     if (blocked.totalCount) state = 'Blocked';
-    return { name, url, state, currentWork: inProgress.nodes, done: done.get(id) ?? 0, left: left.totalCount };
+    const pace = perWeek(closings.get(id) ?? [], now);
+    return { name, url, state, currentWork: inProgress.nodes, done: done.get(id) ?? 0, left: left.totalCount, pace };
   });
 }

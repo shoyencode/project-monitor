@@ -15,7 +15,13 @@ const OVERLAP = 5 * 60_000;
 const FIRST_READING = 90 * 24 * 3_600_000;
 
 type Repository = { id: number; full_name: string; has_issues?: boolean; owner: { login: string } };
-type Change = { number: number; updated_at: string; closed_at: string | null; merged_at?: string | null };
+type Change = {
+  number: number;
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+  merged_at?: string | null;
+};
 type Listed = Change & { pull_request?: { merged_at: string | null } };
 type Review = { id: number; state: string; commit_id: string; submitted_at?: string; user: { login: string } | null };
 type Status = {
@@ -86,6 +92,9 @@ function statusKind({ state, description }: Status): Fact['kind'] {
 async function readPull(repository: Repository, pull: Change, sync: RepoSync, read: Read, store: WaitStore) {
   const base = `/repos/${repository.full_name}`;
   const fact = { repoId: repository.id, number: pull.number };
+  // A commit can serve another pull request: only what the gate said while this one was open is about it.
+  const opened = Date.parse(pull.created_at);
+  const closed = pull.closed_at ? Date.parse(pull.closed_at) : Number.POSITIVE_INFINITY;
   if (pull.closed_at) {
     const at = Date.parse(pull.closed_at);
     const kind = pull.merged_at ? 'merged' : 'closed';
@@ -107,6 +116,7 @@ async function readPull(repository: Repository, pull: Change, sync: RepoSync, re
       statuses
         // Anyone who can push may post a status: only those of the gate's workflow count.
         .filter(({ context, creator }) => context === 'gate' && creator?.login === 'github-actions[bot]')
+        .filter(({ created_at }) => Date.parse(created_at) >= opened && Date.parse(created_at) <= closed)
         .map((status) => {
           const at = Date.parse(status.created_at);
           return { ...fact, source: 'status', githubId: status.id, sha, kind: statusKind(status), at };
@@ -121,6 +131,7 @@ export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore,
   const read = reader(key, get);
   const syncs = new Map((await store.readSyncs()).map((sync) => [sync.repoId, sync]));
   let sync: RepoSync | undefined;
+  let refused: GitHubError | undefined;
   try {
     const repositories = await read<Repository>('/user/repos?affiliation=owner&per_page=100');
     const last = ({ id }: Repository) => syncs.get(id)?.completedAt ?? 0;
@@ -128,24 +139,32 @@ export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore,
       .filter((repository) => syncs.get(repository.id)?.startedAt || now - last(repository) >= FRESH)
       .sort((a, b) => last(a) - last(b));
     for (const repository of due) {
-      const found = syncs.get(repository.id);
-      sync = { repoId: repository.id, completedAt: null, startedAt: null, nextNumber: 0, nextCommit: 0, ...found };
-      const startedAt = sync.startedAt ?? now;
-      sync.startedAt = startedAt;
-      const since = sync.completedAt ? sync.completedAt - OVERLAP : now - FIRST_READING;
-      for (const pull of await changedPulls(repository, since, read)) {
-        if (pull.number < sync.nextNumber) continue;
-        if (pull.number !== sync.nextNumber) sync.nextCommit = 0;
-        sync.nextNumber = pull.number;
-        await readPull(repository, pull, sync, read, store);
+      try {
+        const found = syncs.get(repository.id);
+        sync = { repoId: repository.id, completedAt: null, startedAt: null, nextNumber: 0, nextCommit: 0, ...found };
+        const startedAt = sync.startedAt ?? now;
+        sync.startedAt = startedAt;
+        const since = sync.completedAt ? sync.completedAt - OVERLAP : now - FIRST_READING;
+        for (const pull of await changedPulls(repository, since, read)) {
+          if (pull.number < sync.nextNumber) continue;
+          if (pull.number !== sync.nextNumber) sync.nextCommit = 0;
+          sync.nextNumber = pull.number;
+          await readPull(repository, pull, sync, read, store);
+        }
+        await store.saveSync({ ...sync, completedAt: startedAt, startedAt: null, nextNumber: 0, nextCommit: 0 });
+        sync = undefined;
+      } catch (error) {
+        // One repository that GitHub refuses must not keep the others from being read. 401 refuses the key.
+        if (!(error instanceof GitHubError) || error.status === 401) throw error;
+        refused = error;
+        sync = undefined;
       }
-      await store.saveSync({ ...sync, completedAt: startedAt, startedAt: null, nextNumber: 0, nextCommit: 0 });
-      sync = undefined;
     }
   } catch (error) {
     if (!(error instanceof OutOfRequests)) throw error;
     if (sync) await store.saveSync(sync);
     return { more: true };
   }
+  if (refused) throw refused;
   return { more: false };
 }

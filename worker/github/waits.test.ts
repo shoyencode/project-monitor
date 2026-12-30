@@ -41,13 +41,14 @@ const review = (id: number, time: string, sha: string, login = 'owner') => ({
 /** A GitHub with one repository and `count` open pull requests of `commits` commits each. */
 function github(count: number, commits: number, pages: Record<string, unknown> = {}) {
   const repository = { id: 7, full_name: 'owner/one', owner: { login: 'owner' } };
-  const pulls = Array.from({ length: count }, (_, i) => ({ number: i + 1, updated_at: day, closed_at: null }));
+  const pull = { created_at: `${day}19:00:00Z`, updated_at: `${day}19:00:00Z`, closed_at: null };
+  const pulls = Array.from({ length: count }, (_, i) => ({ ...pull, number: i + 1 }));
   return vi.fn<GitHubFetch>(async (url) => {
     const path = url.slice(API.length).split('?')[0] as string;
+    if (path in pages) return Response.json(pages[path]);
     if (path === '/user/repos') return Response.json([repository]);
     if (path === '/repos/owner/one/issues') return Response.json(pulls.map((p) => ({ ...p, pull_request: {} })));
     if (path === '/repos/owner/one/pulls') return Response.json(pulls);
-    if (path in pages) return Response.json(pages[path]);
     const of = path.match(/pulls\/(\d+)\/commits$/)?.[1];
     return Response.json(of ? Array.from({ length: commits }, (_, i) => ({ sha: `${of}-${i}` })) : []);
   });
@@ -123,4 +124,41 @@ test('ignores what the gate says later about an older commit, which another pull
   const ended = { start: 1, end: 2, by: 'new-commit' };
   expect(waits(facts)).toEqual([ended, { start: 3, end: null, by: null }]);
   expect(waits([...facts, fact(5, 'approved', 'b')])).toEqual([ended, { start: 3, end: 5, by: 'approved' }]);
+});
+
+test('keeps only what the gate said while the pull request was open', async () => {
+  const closed = { number: 1, created_at: `${day}20:00:00Z`, updated_at: day, closed_at: `${day}21:00:00Z` };
+  const pages = {
+    '/repos/owner/one/issues': [{ ...closed, pull_request: {} }],
+    '/repos/owner/one/pulls': [],
+    '/repos/owner/one/commits/1-0/statuses': [
+      status(1, '19:00:00', 'Waiting for the approval'),
+      status(2, '20:30:00', 'Waiting for the approval'),
+      status(3, '21:30:00', 'Waiting for the approval'),
+    ],
+  };
+  const { store, facts } = memory();
+  await syncWaits('key', github(0, 1, pages), store, NOW);
+  expect(waits(facts())).toEqual([
+    { start: Date.parse(`${day}20:30:00Z`), end: Date.parse(closed.closed_at), by: 'closed' },
+  ]);
+});
+
+test('reads the other repositories when GitHub refuses one, then says so', async () => {
+  const repositories = ['refused', 'one'].map((name, id) => ({ id, full_name: `owner/${name}`, owner: {} }));
+  const get: GitHubFetch = async (url) => {
+    if (url.includes('owner/refused')) return new Response(null, { status: 403 });
+    return Response.json(url.includes('/user/repos') ? repositories : []);
+  };
+  const { store, syncs } = memory();
+  await expect(syncWaits('key', get, store, NOW)).rejects.toMatchObject({ status: 403 });
+  expect([...syncs.keys()]).toEqual([1]);
+});
+
+test('counts a new wait when the branch is pushed back to an earlier commit', () => {
+  const facts = [fact(1, 'waiting'), fact(2, 'checking', 'b'), fact(3, 'checking'), fact(4, 'waiting')];
+  expect(waits(facts, 'a')).toEqual([
+    { start: 1, end: 2, by: 'new-commit' },
+    { start: 4, end: null, by: null },
+  ]);
 });

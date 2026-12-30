@@ -51,7 +51,13 @@ function fixture() {
     closed_at: null,
     pull_request: {},
   }));
-  const repository = { id: 7, name: 'one', full_name: 'owner/one', html_url: 'https://github.com/owner/one' };
+  const repository = {
+    id: 7,
+    name: 'one',
+    full_name: 'owner/one',
+    html_url: 'https://github.com/owner/one',
+    topics: ['agent-team'],
+  };
   return { key: 'key', repositories: [{ ...repository, owner: { login: 'owner' } }], issues: { 'owner/one': issues } };
 }
 

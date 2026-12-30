@@ -4,6 +4,7 @@
  * One call stays within the free Cloudflare plan and says whether to call again.
  */
 import type { Commits, Fact, RepoSync, WaitStore } from '../data/waits';
+import { isFollowed } from './followed';
 import { API, GitHubError, type GitHubFetch } from './projects';
 
 /** The free plan allows 50 outgoing requests for one incoming request. */
@@ -21,6 +22,8 @@ export type Repository = {
   full_name: string;
   html_url: string;
   has_issues?: boolean;
+  topics?: string[];
+  archived?: boolean;
   owner: { login: string };
 };
 /** What one call has read, saved at its end. */
@@ -168,7 +171,7 @@ export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore,
   let more = false;
   let refused = false;
   try {
-    repositories = await read<Repository>('/user/repos?affiliation=owner&per_page=100');
+    repositories = (await read<Repository>('/user/repos?affiliation=owner&per_page=100')).filter(isFollowed);
     const last = ({ id }: Repository) => syncs.get(id)?.completedAt ?? 0;
     // A repository just refused is left alone too: asked again at each call, it could use up all of them.
     const barred = ({ id }: Repository) => now - (syncs.get(id)?.refusedAt ?? 0) < FRESH;

@@ -57,7 +57,10 @@ export function Dashboard({ onSignedOut }: { onSignedOut: () => void }) {
     return (
       <div className="card notice">
         <h2>No projects yet</h2>
-        <p className="muted">Give the GitHub key access to a repository and it appears here.</p>
+        <p className="muted">
+          No repository that the GitHub key can read has the topic “agent-team” without being archived. Only those are
+          followed projects.
+        </p>
       </div>
     );
   }

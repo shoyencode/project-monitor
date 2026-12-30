@@ -3,6 +3,7 @@
  * which keeps a request within the free Cloudflare plan (50 outgoing requests, 10 ms of CPU).
  * Pull requests are never read. Closed issues are the one list that grows: 100 per repository and per request.
  */
+import { isFollowed } from './followed';
 import { API, GitHubError } from './projects';
 
 export type GitHubPost = (
@@ -16,6 +17,8 @@ type Repository = {
   id: string;
   name: string;
   url: string;
+  isArchived: boolean;
+  repositoryTopics: { nodes: { topic: { name: string } }[] };
   left: { totalCount: number };
   blocked: { totalCount: number };
   inProgress: { nodes: { number: number; title: string; url: string }[] };
@@ -33,6 +36,8 @@ export const REPOSITORIES = `query Repositories($after: String) {
         id
         name
         url
+        isArchived
+        repositoryTopics(first: 20) { nodes { topic { name } } }
         left: issues(states: [OPEN]) { totalCount }
         blocked: issues(states: [OPEN], labels: ["blocked"]) { totalCount }
         inProgress: issues(first: 100, states: [OPEN], labels: ["in-progress"], orderBy: {field: CREATED_AT, direction: DESC}) {
@@ -89,7 +94,10 @@ export async function readOverview(key: string, post: GitHubPost) {
   do {
     const data: Repositories = await query<Repositories>(key, post, REPOSITORIES, { after });
     const { nodes, pageInfo } = data.viewer.repositories;
-    repositories.push(...nodes);
+    const followed = nodes.filter(({ isArchived, repositoryTopics }) =>
+      isFollowed({ archived: isArchived, topics: repositoryTopics.nodes.map(({ topic }) => topic.name) }),
+    );
+    repositories.push(...followed);
     after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
   } while (after);
 

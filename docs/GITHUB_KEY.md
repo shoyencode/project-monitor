@@ -27,7 +27,9 @@ The key is a GitHub *fine-grained personal access token*. It can read issues, pu
    some repositories could not be read.
 9. Click **Generate token** and copy it. GitHub shows it only once.
 
-Any such key can also read your *public* repositories, so those are listed too, even when you did not pick them.
+The application shows only your followed projects: repositories with the topic `agent-team` that are not archived.
+The key needs no access to `projects-management`. Any such key can also read your *public* repositories, even when you
+did not pick them.
 
 ## 2. Put it in Cloudflare
 

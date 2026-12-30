@@ -1,3 +1,4 @@
+import { isFollowed } from './followed';
 import { API, type GitHubFetch, type Issue, listRepositories, type Repository, readAll, request } from './projects';
 
 /** GitHub gives 100 items per page: this keeps a request well within the free Cloudflare plan. */
@@ -45,10 +46,14 @@ async function readItems(
   return { items: items.map((pull): Issue => ({ ...pull, pull_request: { merged_at: pull.merged_at } })), more };
 }
 
-/** One project with its issues and pull requests, newest first; nothing if the key cannot read such a project. */
+/**
+ * One project with its issues and pull requests, newest first; nothing if the key cannot read such a repository,
+ * null if it can but the repository is not a followed project.
+ */
 export async function readProject(name: string, key: string, get: GitHubFetch) {
   const repository = (await listRepositories(key, get)).find((candidate) => candidate.name === name);
   if (!repository) return;
+  if (!isFollowed(repository)) return null;
   const refused = pullsHidden(repository.full_name, key, get);
   const [{ items, more }, hidden] = await Promise.all([readItems(repository, refused, key, get), refused]);
   return {

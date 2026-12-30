@@ -8,8 +8,12 @@ export type Fixture = {
   approvals?: Record<string, Approval[]>;
   statuses?: Record<string, unknown[]>;
   /** More repositories and their data, none of them a followed project. */
-  unfollowed?: Pick<Fixture, 'repositories' | 'issues' | 'approvals' | 'statuses'>;
+  unfollowed?: More;
+  /** The tool that runs the projects, without the factory topic. */
+  tool?: More;
 };
+
+type More = Pick<Fixture, 'repositories' | 'issues' | 'approvals' | 'statuses'>;
 
 /** A pull request of the fixture that only the reading of approval waits sees. */
 type Approval = { number: number; closed_at: string | null; commits: string[]; reviews: unknown[] };
@@ -51,13 +55,14 @@ function overview({ repositories, issues }: Fixture) {
 }
 
 /** Stands in for GitHub in dev mode, so that the tests need neither a real key nor the network. */
-export function fixtureFetch({ unfollowed, ...followed }: Fixture): GitHubFetch {
+export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHubFetch {
+  const all: More[] = [followed, tool, unfollowed].filter((part) => part !== undefined);
   const fixture: Fixture = {
     ...followed,
-    repositories: [...followed.repositories, ...(unfollowed?.repositories ?? [])],
-    issues: { ...followed.issues, ...unfollowed?.issues },
-    approvals: { ...followed.approvals, ...unfollowed?.approvals },
-    statuses: { ...followed.statuses, ...unfollowed?.statuses },
+    repositories: all.flatMap((part) => part.repositories),
+    issues: Object.assign({}, ...all.map((part) => part.issues)),
+    approvals: Object.assign({}, ...all.map((part) => part.approvals)),
+    statuses: Object.assign({}, ...all.map((part) => part.statuses)),
   };
   return async (url, { headers }) => {
     if (headers.authorization !== `Bearer ${fixture.key}`) return new Response(null, { status: 401 });

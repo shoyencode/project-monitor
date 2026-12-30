@@ -43,6 +43,14 @@ type Status = {
   creator: { login: string } | null;
 };
 
+type IssueEvent = { id: number; event: string; created_at: string };
+/** The events of a pull request that a wait depends on, which nothing else dates. */
+const EVENTS = new Map<string, Fact['kind']>([
+  ['closed', 'closed'],
+  ['reopened', 'reopened'],
+  ['head_ref_force_pushed', 'force_pushed'],
+]);
+
 class OutOfRequests extends Error {}
 
 /** Follows the "next" links of GitHub, counting every request of this call. */
@@ -109,6 +117,17 @@ async function readPull(repository: Repository, pull: Change, sync: RepoSync, no
   const events = [event('opened', pull.created_at)];
   if (pull.closed_at) events.push(event(pull.merged_at ? 'merged' : 'closed', pull.closed_at));
   batch.facts.push(...events);
+  // Only an open pull request can be waiting. If it is opened again later, its whole history is read then.
+  if (!pull.closed_at) {
+    const history = await read<IssueEvent>(`${base}/issues/${pull.number}/events?per_page=100`);
+    batch.facts.push(
+      ...history.flatMap<Fact>(({ id, event, created_at }) => {
+        const kind = EVENTS.get(event);
+        const at = Date.parse(created_at);
+        return kind ? [{ ...fact, source: 'pull', githubId: id, sha: null, kind, at }] : [];
+      }),
+    );
+  }
   const reviews = await read<Review>(`${base}/pulls/${pull.number}/reviews?per_page=100`);
   batch.facts.push(
     ...reviews.flatMap<Fact>(({ id, state, commit_id, submitted_at, user }) => {
@@ -151,13 +170,24 @@ export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore,
   try {
     repositories = await read<Repository>('/user/repos?affiliation=owner&per_page=100');
     const last = ({ id }: Repository) => syncs.get(id)?.completedAt ?? 0;
+    // A repository just refused is left alone too: asked again at each call, it could use up all of them.
+    const barred = ({ id }: Repository) => now - (syncs.get(id)?.refusedAt ?? 0) < FRESH;
+    refused = repositories.some(barred);
     const due = repositories
+      .filter((repository) => !barred(repository))
       .filter((repository) => syncs.get(repository.id)?.startedAt || now - last(repository) >= FRESH)
       .sort((a, b) => last(a) - last(b));
     for (const repository of due) {
+      const found: RepoSync = syncs.get(repository.id) ?? {
+        repoId: repository.id,
+        completedAt: null,
+        startedAt: null,
+        nextNumber: 0,
+        nextCommit: 0,
+        refusedAt: null,
+      };
       try {
-        const found = syncs.get(repository.id);
-        sync = { repoId: repository.id, completedAt: null, startedAt: null, nextNumber: 0, nextCommit: 0, ...found };
+        sync = { ...found, refusedAt: null };
         const startedAt = sync.startedAt ?? now;
         sync.startedAt = startedAt;
         const since = sync.completedAt ? sync.completedAt - OVERLAP : now - FIRST_READING;
@@ -173,6 +203,7 @@ export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore,
         // One repository that GitHub refuses must not keep the others from being read. 401 refuses the key.
         if (!(error instanceof GitHubError) || error.status === 401) throw error;
         refused = true;
+        batch.syncs.push({ ...found, refusedAt: now });
         sync = undefined;
       }
     }

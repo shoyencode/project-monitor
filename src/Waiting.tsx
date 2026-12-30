@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
-import { syncWaits, type Wait } from './waits';
+import { progress, syncWaits, type Wait } from './waits';
 
 type State = { waits: Wait[]; reading: boolean; problem?: string };
-
-/** The first reading of a long history takes several calls. What is left is read at the next opening. */
-const MAX_CALLS = 50;
 
 const time = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -21,8 +18,7 @@ export function Waiting({ onSignedOut }: { onSignedOut: () => void }) {
           const answer = await syncWaits();
           if (answer === 'signed-out') return onSignedOut();
           found = answer.waits;
-          const reading = answer.more && call < MAX_CALLS;
-          const problem = answer.refused ? 'Some repositories could not be read.' : undefined;
+          const { reading, problem } = progress(answer, call);
           if (shown) setState({ waits: found, reading, problem });
           if (!reading) return;
         }

@@ -46,6 +46,7 @@ export function fixtureFetch(fixture: Fixture): GitHubFetch {
     if (pathname === '/user/repos') return Response.json(fixture.repositories);
     const [, name, rest] = pathname.match(/^\/repos\/([^/]+\/[^/]+)\/(.+)$/) ?? [];
     const approvals = fixture.approvals?.[name as string] ?? [];
+    if (rest && /^issues\/\d+\/events$/.test(rest)) return Response.json([]);
     const sha = rest?.match(/^commits\/([^/]+)\/statuses$/)?.[1];
     if (sha) return Response.json(fixture.statuses?.[sha] ?? []);
     if (rest === 'pulls') return Response.json(approvals.filter((pull) => !pull.closed_at));

@@ -14,7 +14,9 @@ export type Fact = {
     | 'changes_requested'
     | 'opened'
     | 'merged'
-    | 'closed';
+    | 'closed'
+    | 'reopened'
+    | 'force_pushed';
   at: number;
 };
 
@@ -27,10 +29,11 @@ export type RepoSync = {
   startedAt: number | null;
   nextNumber: number;
   nextCommit: number;
+  refusedAt: number | null;
 };
 
-/** An open pull request: its commits now, and every commit that was ever its head. */
-export type OpenPull = { repoId: number; number: number; shas: string[]; heads: string[]; facts: Fact[] };
+/** An open pull request: its commits now, and what is stored about it. */
+export type OpenPull = { repoId: number; number: number; shas: string[]; facts: Fact[] };
 
 export type WaitStore = ReturnType<typeof waitStore>;
 
@@ -45,18 +48,16 @@ export function waitStore(db: D1Database) {
   return {
     async readSyncs() {
       const sql = `SELECT repo_id AS repoId, completed_at AS completedAt, started_at AS startedAt,
-        next_number AS nextNumber, next_commit AS nextCommit FROM repo_syncs`;
+        next_number AS nextNumber, next_commit AS nextCommit, refused_at AS refusedAt FROM repo_syncs`;
       return (await db.prepare(sql).all<RepoSync>()).results;
     },
 
     /** The pull requests that were open when last read, with what is stored about them. Two queries. */
     async readOpen(): Promise<OpenPull[]> {
       // With max(), the other columns come from the row seen last.
-      const latest = `SELECT repo_id AS repoId, number, shas, closed, max(seen_at),
-          (SELECT json_group_array(head) FROM pr_commits AS h
-            WHERE h.repo_id = c.repo_id AND h.number = c.number) AS heads
-        FROM pr_commits AS c GROUP BY repo_id, number HAVING closed = 0`;
-      type Row = { repoId: number; number: number; shas: string; heads: string };
+      const latest = `SELECT repo_id AS repoId, number, shas, closed, max(seen_at)
+        FROM pr_commits GROUP BY repo_id, number HAVING closed = 0`;
+      type Row = { repoId: number; number: number; shas: string };
       const rows = (await db.prepare(latest).all<Row>()).results;
       if (!rows.length) return [];
       const sql = `SELECT repo_id AS repoId, number, source, github_id AS githubId, sha, kind, at FROM pr_facts
@@ -65,11 +66,10 @@ export function waitStore(db: D1Database) {
       const facts = (await db.prepare(sql).bind(keys).all<Fact>()).results;
       const of = new Map<string, Fact[]>(rows.map((row) => [`${row.repoId} ${row.number}`, []]));
       for (const fact of facts) of.get(`${fact.repoId} ${fact.number}`)?.push(fact);
-      return rows.map(({ repoId, number, shas, heads }) => ({
+      return rows.map(({ repoId, number, shas }) => ({
         repoId,
         number,
         shas: JSON.parse(shas),
-        heads: JSON.parse(heads),
         facts: of.get(`${repoId} ${number}`) ?? [],
       }));
     },
@@ -90,8 +90,8 @@ export function waitStore(db: D1Database) {
           commits.map((c) => [c.repoId, c.number, c.shas.at(-1), c.shas, c.seenAt, c.closed]),
         ),
         ...insert(
-          `INSERT OR REPLACE INTO repo_syncs SELECT ${columns(5)} FROM json_each(?)`,
-          syncs.map((s) => [s.repoId, s.completedAt, s.startedAt, s.nextNumber, s.nextCommit]),
+          `INSERT OR REPLACE INTO repo_syncs SELECT ${columns(6)} FROM json_each(?)`,
+          syncs.map((s) => [s.repoId, s.completedAt, s.startedAt, s.nextNumber, s.nextCommit, s.refusedAt]),
         ),
       ];
       if (statements.length) await db.batch(statements);

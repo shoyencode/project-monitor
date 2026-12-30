@@ -140,5 +140,36 @@ test('reads the other repositories when GitHub refuses one, then says so', async
   };
   const { store, syncs } = memory();
   expect(await syncWaits('key', get, store, NOW)).toMatchObject({ more: false, refused: true });
-  expect([...syncs.keys()]).toEqual([1]);
+  expect(syncs.get(0)).toMatchObject({ completedAt: null, refusedAt: NOW });
+  expect(syncs.get(1)).toMatchObject({ completedAt: NOW, refusedAt: null });
+});
+
+test('stores when an open pull request was closed, opened again or force pushed', async () => {
+  const event = (id: number, name: string) => ({ id, event: name, created_at: `${day}20:0${id}:00Z` });
+  const pages = {
+    '/repos/owner/one/issues/1/events': [
+      event(1, 'closed'),
+      event(2, 'reopened'),
+      event(3, 'head_ref_force_pushed'),
+      event(4, 'assigned'),
+    ],
+  };
+  const { store, pulls } = memory();
+  await syncWaits('key', github(1, 0, pages), store, NOW);
+  expect(pulls().map(({ kind }) => kind)).toEqual(['opened', 'closed', 'reopened', 'force_pushed']);
+});
+
+test('does not let refused repositories use up every call', async () => {
+  const names = [...Array.from({ length: 45 }, (_, i) => `refused${i}`), 'one'];
+  const repositories = names.map((name, id) => ({ id, full_name: `owner/${name}`, owner: {} }));
+  const get: GitHubFetch = async (url) => {
+    if (url.includes('owner/refused')) return new Response(null, { status: 403 });
+    return Response.json(url.includes('/user/repos') ? repositories : []);
+  };
+  const { store, syncs } = memory();
+  let answer = await syncWaits('key', get, store, NOW);
+  expect(answer.more).toBe(true);
+  for (let call = 1; answer.more && call < 5; call++) answer = await syncWaits('key', get, store, NOW + call);
+  expect(answer).toMatchObject({ more: false, refused: true });
+  expect(syncs.get(45)).toMatchObject({ completedAt: expect.any(Number) });
 });

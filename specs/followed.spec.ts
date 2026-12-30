@@ -8,11 +8,17 @@ import { expect, test } from './support';
  * pull request waiting for approval: delta lacks the topic, epsilon is archived (a closed project).
  */
 
-/** The project page knows the repository and says why it is left out: so its absence elsewhere means something. */
+/**
+ * The answer for this repository differs from the one for a name the fake GitHub does not hold: it serves the
+ * repository and the server says why it is left out, so its absence elsewhere means something.
+ */
 async function expectNotFollowed(page: Page, name: string) {
   const answer = await callApi(page, `/api/projects/${name}`);
   expect(answer.status).toBe(404);
   expect(JSON.parse(answer.text).error).toMatch(/not followed/i);
+  const unknown = await callApi(page, '/api/projects/unknown');
+  expect(unknown.status).toBe(404);
+  expect(JSON.parse(unknown.text).error).not.toMatch(/not followed/i);
 }
 
 async function expectLeftOut(page: Page, name: string) {

@@ -1,0 +1,24 @@
+/** When a pull request started waiting for approval and when it stopped, from the stored facts. */
+import type { Fact } from '../data/waits';
+
+export type Wait = { start: number; end: number | null; by: 'approved' | 'sent-back' | 'new-commit' | 'closed' | null };
+
+/** `facts` are those of one pull request, in any order. */
+export function waits(facts: Fact[]): Wait[] {
+  const found: Wait[] = [];
+  let open: { start: number; sha: string | null } | undefined;
+  const close = (end: number, by: Wait['by']) => {
+    if (open) found.push({ start: open.start, end, by });
+    open = undefined;
+  };
+  for (const { source, kind, sha, at } of [...facts].sort((a, b) => a.at - b.at || a.githubId - b.githubId)) {
+    if (source === 'status' && open && sha !== open.sha) close(at, 'new-commit');
+    if (kind === 'waiting') open ??= { start: at, sha };
+    else if (kind === 'failure' || kind === 'changes_requested') close(at, 'sent-back');
+    // The gate ignores an approval of another commit, so the pull request still waits.
+    else if (kind === 'approved' && sha === open?.sha) close(at, 'approved');
+    else if (source === 'closed') close(at, 'closed');
+  }
+  if (open) found.push({ start: open.start, end: null, by: null });
+  return found;
+}

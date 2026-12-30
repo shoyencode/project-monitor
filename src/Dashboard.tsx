@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { TotalPace } from './Pace';
 import { ProjectCard } from './ProjectCard';
 import { fetchProjects, type Project } from './projects';
 import { Waiting } from './Waiting';
@@ -63,6 +64,7 @@ export function Dashboard({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <>
       <Waiting onSignedOut={onSignedOut} />
+      <TotalPace projects={state.projects} />
       <div className="cards">
         {state.projects.map((project) => (
           <ProjectCard key={project.url} project={project} />

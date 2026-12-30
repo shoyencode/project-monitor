@@ -6,6 +6,8 @@ export type Project = {
   currentWork: { number: number; title: string; url: string }[];
   done: number;
   left: number;
+  /** Issues finished in each of the last 8 periods of 7 days, the oldest first. */
+  pace: number[];
 };
 
 const UNREACHABLE = 'Check your connection, then try again.';

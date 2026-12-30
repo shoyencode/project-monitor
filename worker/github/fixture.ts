@@ -12,10 +12,16 @@ export type Fixture = {
 /** A pull request of the fixture that only the reading of approval waits sees. */
 type Approval = { number: number; closed_at: string | null; commits: string[]; reviews: unknown[] };
 
+function daysAgo(days?: number) {
+  return days === undefined ? undefined : new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+}
+
 /** The answer of the dashboard's query (overview.ts), made from the same issues. The fixture fits in one page. */
 function overview({ repositories, issues }: Fixture) {
   const nodes = (repositories as Repository[]).map(({ name, full_name, html_url }) => {
-    const own = ((issues[full_name] ?? []) as Issue[]).filter((issue) => !issue.pull_request);
+    // The fixture dates a closing from today, so that the pace of the tests never changes.
+    const listed = (issues[full_name] ?? []) as (Issue & { closed_days_ago?: number })[];
+    const own = listed.filter((issue) => !issue.pull_request);
     const open = own.filter((issue) => issue.state === 'open');
     const labelled = (label: string) => open.filter((issue) => issue.labels.some(({ name }) => name === label));
     const closed = own.filter((issue) => issue.state === 'closed');
@@ -30,7 +36,10 @@ function overview({ repositories, issues }: Fixture) {
       },
       closed: {
         pageInfo: { hasNextPage: false, endCursor: null },
-        nodes: closed.map(({ state_reason }) => ({ stateReason: state_reason?.toUpperCase() ?? null })),
+        nodes: closed.map(({ state_reason, closed_days_ago }) => ({
+          stateReason: state_reason?.toUpperCase() ?? null,
+          closedAt: daysAgo(closed_days_ago),
+        })),
       },
     };
   });

@@ -19,7 +19,8 @@ Mockups (Claude Design, private to the owner, invented data): https://claude.ai/
 - Sign-in: one centered panel (`--panel-width`) with the passkey button first, then "Set up this device", which asks for
   the setup code.
 - Dashboard: the "Projects" heading and "Sign out", then the cards. A card holds the name, the state, the current work,
-  a progress bar and the counts of issues done and left.
+  a progress bar, the counts of issues done and left, and the issues finished per week as 8 small bars with their
+  numbers, oldest first. Above the cards, the same for all projects together.
 - Project page: "All projects", a search field with type and status filters, then one card per issue or pull request
   with its link, status and type. 50 at a time.
 - Loading shows the outline of the cards with a text. Empty and failed show one panel with a sentence; failed has

@@ -34,6 +34,9 @@ test('The window title names the page', async ({ page }) => {
   await openProject(page);
   await expect(page).toHaveTitle('alpha – Project Monitor');
   await page.goBack();
+  await follow(page, 'beta');
+  await expect(page).toHaveTitle('beta – Project Monitor');
+  await page.goBack();
   await expect(page).toHaveTitle('Projects – Project Monitor');
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveTitle('Project Monitor');

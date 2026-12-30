@@ -143,7 +143,7 @@ export async function readHistory(key: string, post: GitHubPost) {
 
   let after: string | null = null;
   do {
-    if (requests++ === MAX_REQUESTS) {
+    if (requests++ >= MAX_REQUESTS) {
       partial = true;
       break;
     }
@@ -165,7 +165,7 @@ export async function readHistory(key: string, post: GitHubPost) {
     const limit = events.length === SHOWN ? (events.at(-1) as HistoryEvent).at : '';
     const due = pending.filter(({ oldest }) => oldest >= limit);
     if (!due.length) break;
-    if (requests++ === MAX_REQUESTS) {
+    if (requests++ >= MAX_REQUESTS) {
       partial = true;
       break;
     }

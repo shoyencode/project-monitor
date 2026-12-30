@@ -113,3 +113,11 @@ test('shows followed projects and the tool only, and reads no further in the oth
   expect(events.map(({ project }) => project)).toEqual(['projects-management', 'followed']);
   expect(post).toHaveBeenCalledTimes(1);
 });
+
+test('stays within the request limit when the repositories used it up and a list is still due', async () => {
+  const busy = Array.from({ length: 400 }, (_, i) => ({ updated: 900 - i, created: 1 }));
+  const others = Array.from({ length: 2499 }, () => ({ issues: opened(1, 1) }));
+  const post = github([{ issues: busy }, ...others]);
+  expect((await readHistory('key', post)).partial).toBe(true);
+  expect(post).toHaveBeenCalledTimes(40);
+});

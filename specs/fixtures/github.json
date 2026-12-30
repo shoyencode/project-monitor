@@ -29,7 +29,139 @@
       "topics": ["agent-team"]
     }
   ],
+  "pulls": {
+    "owner/alpha": [
+      {
+        "number": 431,
+        "autoMerge": "2026-12-29T12:00:00Z",
+        "head": "head431",
+        "committed": "2026-12-29T11:50:00Z"
+      }
+    ]
+  },
   "tool": {
+    "pulls": {
+      "owner/projects-management": [
+        {
+          "number": 411,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head411",
+          "committed": "2026-12-29T11:50:00Z"
+        },
+        {
+          "number": 412,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head412",
+          "committed": "2026-12-29T11:50:00Z",
+          "draft": true
+        },
+        {
+          "number": 413,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head413",
+          "committed": "2026-12-29T11:50:00Z",
+          "mergeable": "CONFLICTING"
+        },
+        {
+          "number": 414,
+          "autoMerge": null,
+          "head": "head414",
+          "committed": "2026-12-29T11:50:00Z"
+        },
+        {
+          "number": 415,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head415",
+          "committed": "2026-12-29T11:50:00Z",
+          "reviews": [
+            {
+              "user": "owner",
+              "state": "APPROVED",
+              "commit": "head415"
+            }
+          ]
+        },
+        {
+          "number": 416,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head416",
+          "committed": "2026-12-29T11:50:00Z",
+          "reviews": [
+            {
+              "user": "owner",
+              "state": "CHANGES_REQUESTED",
+              "commit": "head416"
+            }
+          ]
+        },
+        {
+          "number": 417,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head417",
+          "committed": "2026-12-29T11:50:00Z",
+          "state": "CLOSED"
+        },
+        {
+          "number": 418,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head418",
+          "committed": "2026-12-29T11:50:00Z",
+          "state": "MERGED"
+        },
+        {
+          "number": 419,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head419",
+          "committed": "2026-12-29T11:50:00Z",
+          "reviews": [
+            {
+              "user": "owner",
+              "state": "APPROVED",
+              "commit": "older"
+            }
+          ]
+        },
+        {
+          "number": 420,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head420",
+          "committed": "2026-12-29T11:50:00Z",
+          "reviews": [
+            {
+              "user": "owner",
+              "state": "CHANGES_REQUESTED",
+              "commit": "older"
+            }
+          ]
+        },
+        {
+          "number": 421,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head421",
+          "committed": "2026-12-29T11:50:00Z",
+          "reviews": [
+            {
+              "user": "someone-else",
+              "state": "APPROVED",
+              "commit": "head421"
+            }
+          ]
+        },
+        {
+          "number": 422,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head422",
+          "committed": "2026-12-29T12:30:00Z"
+        },
+        {
+          "number": 423,
+          "autoMerge": "2026-12-29T12:00:00Z",
+          "head": "head423",
+          "committed": "2026-12-29T11:50:00Z",
+          "mergeable": "UNKNOWN"
+        }
+      ]
+    },
     "repositories": [
       {
         "id": 6,

@@ -41,7 +41,9 @@ export function answerProjects(github: GitHubBindings) {
 export function answerProject(name: string, github: GitHubBindings) {
   return answer(github, async (key, get) => {
     const project = await readProject(name, key, get);
-    return project ? Response.json(project) : failure('The GitHub key cannot read a project with this name.', 404);
+    if (project === undefined) return failure('The GitHub key cannot read a project with this name.', 404);
+    if (project) return Response.json(project);
+    return failure('This repository is not followed: it is archived, or lacks the topic “agent-team”.', 404);
   });
 }
 

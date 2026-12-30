@@ -31,7 +31,7 @@ test('never sends the key outside GitHub', async () => {
 test('answers with the projects of the fixture, without the key', async () => {
   const response = await answerProjects({ GITHUB_TOKEN: fixture.key, GITHUB_FIXTURE: JSON.stringify(fixture) });
   const text = await response.text();
-  expect(JSON.parse(text).projects).toHaveLength(3);
+  expect(JSON.parse(text).projects).toHaveLength(4);
   expect(text).not.toContain(fixture.key);
 });
 

@@ -4,7 +4,14 @@ export type GitHubFetch = (
   init: { headers: Record<string, string>; method?: string; body?: string },
 ) => Promise<Response>;
 
-export type Repository = { name: string; full_name: string; html_url: string; has_issues?: boolean };
+export type Repository = {
+  name: string;
+  full_name: string;
+  html_url: string;
+  has_issues?: boolean;
+  topics?: string[];
+  archived?: boolean;
+};
 export type Issue = {
   number: number;
   title: string;

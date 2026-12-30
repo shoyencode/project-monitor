@@ -50,7 +50,7 @@ const review = (id: number, time: string, sha: string, login = 'owner') => ({
 
 /** A GitHub with one repository and `count` open pull requests of `commits` commits each. */
 function github(count: number, commits: number, pages: Record<string, unknown> = {}) {
-  const repository = { id: 7, full_name: 'owner/one', owner: { login: 'owner' } };
+  const repository = { id: 7, full_name: 'owner/one', owner: { login: 'owner' }, topics: ['agent-team'] };
   const pull = { created_at: `${day}19:00:00Z`, updated_at: `${day}19:00:00Z`, closed_at: null };
   const pulls = Array.from({ length: count }, (_, i) => ({ ...pull, number: i + 1 }));
   return vi.fn<GitHubFetch>(async (url) => {
@@ -133,7 +133,12 @@ test('keeps the order of the commits, and tells the current list after a push ba
 });
 
 test('reads the other repositories when GitHub refuses one, then says so', async () => {
-  const repositories = ['refused', 'one'].map((name, id) => ({ id, full_name: `owner/${name}`, owner: {} }));
+  const repositories = ['refused', 'one'].map((name, id) => ({
+    id,
+    full_name: `owner/${name}`,
+    owner: {},
+    topics: ['agent-team'],
+  }));
   const get: GitHubFetch = async (url) => {
     if (url.includes('owner/refused')) return new Response(null, { status: 403 });
     return Response.json(url.includes('/user/repos') ? repositories : []);
@@ -161,7 +166,7 @@ test('stores when an open pull request was closed, opened again or force pushed'
 
 test('does not let refused repositories use up every call', async () => {
   const names = [...Array.from({ length: 45 }, (_, i) => `refused${i}`), 'one'];
-  const repositories = names.map((name, id) => ({ id, full_name: `owner/${name}`, owner: {} }));
+  const repositories = names.map((name, id) => ({ id, full_name: `owner/${name}`, owner: {}, topics: ['agent-team'] }));
   const get: GitHubFetch = async (url) => {
     if (url.includes('owner/refused')) return new Response(null, { status: 403 });
     return Response.json(url.includes('/user/repos') ? repositories : []);

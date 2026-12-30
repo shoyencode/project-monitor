@@ -4,7 +4,12 @@ import { answerProject } from './answer';
 import { readProject } from './project';
 import { API, type GitHubFetch } from './projects';
 
-const repository = { name: 'one', full_name: 'owner/one', html_url: 'https://github.com/owner/one' };
+const repository = {
+  name: 'one',
+  full_name: 'owner/one',
+  html_url: 'https://github.com/owner/one',
+  topics: ['agent-team'],
+};
 const issue = (number: number, extra = {}) => ({
   number,
   title: `Issue ${number}`,

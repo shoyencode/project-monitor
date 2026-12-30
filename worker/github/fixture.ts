@@ -11,7 +11,21 @@ export type Fixture = {
   /** More repositories and their data, none of them a followed project. */
   unfollowed?: More;
   /** The tool that runs the projects, without the factory topic. */
-  tool?: More;
+  tool?: More & { pulls?: Record<string, ToolPull[]> };
+  /** Open and closed pull requests by repository, for the rule of the tool. */
+  pulls?: Record<string, ToolPull[]>;
+};
+
+/** A pull request as the rule of the tool sees it. What is left out is that of one that waits. */
+type ToolPull = {
+  number: number;
+  autoMerge: string | null;
+  head: string;
+  committed: string;
+  draft?: boolean;
+  mergeable?: string;
+  state?: string;
+  reviews?: { user: string; state: string; commit: string }[];
 };
 
 type Happened = {
@@ -107,6 +121,39 @@ function history({ repositories, history }: Fixture) {
   return { data: { viewer: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } };
 }
 
+/** The answer of the query of the tool's waits (tool-waits.ts). The viewer owns the repositories of the fixture. */
+function toolWaits({ repositories, pulls }: Fixture, asked: string) {
+  const name = asked.match(/repository\(name: "([^"]+)"\)/)?.[1];
+  const found = (repositories as Repository[]).find((each) => each.name === name);
+  if (!found) return { data: { viewer: { login: 'owner', repository: null } } };
+  const { full_name, html_url, archived } = found;
+  const openOnly = asked.includes('states: OPEN');
+  const nodes = (pulls?.[full_name] ?? [])
+    .filter(({ state }) => !openOnly || !state)
+    .map((pull) => ({
+      number: pull.number,
+      url: `${html_url}/pull/${pull.number}`,
+      isDraft: !!pull.draft,
+      mergeable: pull.mergeable ?? 'MERGEABLE',
+      headRefOid: pull.head,
+      autoMergeRequest: pull.autoMerge ? { enabledAt: pull.autoMerge } : null,
+      commits: { nodes: [{ commit: { committedDate: pull.committed } }] },
+      latestOpinionatedReviews: {
+        nodes: (pull.reviews ?? []).map(({ user, state, commit }) => ({
+          state,
+          author: { login: user },
+          commit: { oid: commit },
+        })),
+      },
+    }));
+  const repository = {
+    url: html_url,
+    isArchived: !!archived,
+    pullRequests: { pageInfo: { hasNextPage: false }, nodes },
+  };
+  return { data: { viewer: { login: 'owner', repository } } };
+}
+
 /** Stands in for GitHub in dev mode, so that the tests need neither a real key nor the network. */
 export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHubFetch {
   const all: More[] = [followed, tool, unfollowed].filter((part) => part !== undefined);
@@ -116,12 +163,14 @@ export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHub
     issues: Object.assign({}, ...all.map((part) => part.issues)),
     approvals: Object.assign({}, ...all.map((part) => part.approvals)),
     statuses: Object.assign({}, ...all.map((part) => part.statuses)),
+    pulls: { ...followed.pulls, ...tool?.pulls },
   };
   return async (url, { headers, body }) => {
     if (headers.authorization !== `Bearer ${fixture.key}`) return new Response(null, { status: 401 });
     const { pathname, searchParams } = new URL(url.slice(API.length), API);
     if (pathname === '/graphql') {
       const asked = JSON.parse(body as string).query as string;
+      if (asked.startsWith('query ToolWaits')) return Response.json(toolWaits(fixture, asked));
       return Response.json(asked.startsWith('query History') ? history(fixture) : overview(fixture));
     }
     if (pathname === '/user/repos') return Response.json(fixture.repositories);

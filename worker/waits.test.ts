@@ -179,3 +179,91 @@ test('the tool stays listed with its waiting pull request, another repository wi
     globalThis.fetch = realFetch;
   }
 });
+
+test('a failure to read the tool is said, and the other waits are still listed', async () => {
+  const { db } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  const data = fixture();
+  data.issues['owner/one'].length = 1;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
+    if (url.endsWith('/graphql')) return new Response(null, { status: 502 });
+    if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
+    if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
+    return fixtureFetch(data)(url, init);
+  }) as typeof fetch;
+  try {
+    const request = new Request('https://example.test/api/waits/sync', {
+      method: 'POST',
+      headers: { origin: 'https://example.test', cookie: '__Host-session=token' },
+    });
+    const response = await respond(request, store, undefined, { GITHUB_TOKEN: 'key' }, waitStore(db));
+    expect(await response.json()).toMatchObject({ waits: [{ repository: 'one', number: 1 }], toolUnread: true });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('a pull request of the tool that both readings find is listed once, with the time of the gate', async () => {
+  const { db } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  const data = fixture();
+  data.issues['owner/one'].length = 1;
+  const [repository] = data.repositories;
+  Object.assign(repository as object, { name: 'projects-management', topics: [] });
+  const found = { number: 1, autoMerge: '2026-12-29T21:00:00Z', head: 'head', committed: '2026-12-29T19:00:00Z' };
+  const fake = fixtureFetch({ ...data, pulls: { 'owner/one': [found] } });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
+    if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
+    if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
+    return fake(url, init);
+  }) as typeof fetch;
+  try {
+    const request = new Request('https://example.test/api/waits/sync', {
+      method: 'POST',
+      headers: { origin: 'https://example.test', cookie: '__Host-session=token' },
+    });
+    const response = await respond(request, store, undefined, { GITHUB_TOKEN: 'key' }, waitStore(db));
+    const { waits } = (await response.json()) as { waits: object[] };
+    expect(waits).toHaveLength(1);
+    expect(waits[0]).toMatchObject({ number: 1, since: '2026-12-29T20:00:00.000Z' });
+    expect(waits[0]).not.toHaveProperty('unchecked');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('waits are listed oldest first, those without a start time last', async () => {
+  const { db } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  const data = fixture();
+  Object.assign(data.repositories[0] as object, { name: 'projects-management', topics: [] });
+  const pull = (number: number, enabled: string, committed: string) => ({
+    number,
+    autoMerge: `2026-12-29T${enabled}:00Z`,
+    head: `head${number}`,
+    committed: `2026-12-29T${committed}:00Z`,
+  });
+  const pulls = [pull(1, '12:00', '12:30'), pull(2, '14:00', '11:00'), pull(3, '13:00', '11:00')];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = fixtureFetch({
+    ...data,
+    issues: { 'owner/one': [] },
+    pulls: { 'owner/one': pulls },
+  }) as typeof fetch;
+  try {
+    const request = new Request('https://example.test/api/waits/sync', {
+      method: 'POST',
+      headers: { origin: 'https://example.test', cookie: '__Host-session=token' },
+    });
+    const response = await respond(request, store, undefined, { GITHUB_TOKEN: 'key' }, waitStore(db));
+    const { waits } = (await response.json()) as { waits: { number: number }[] };
+    expect(waits.map(({ number }) => number)).toEqual([3, 2, 1]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

@@ -4,6 +4,7 @@ import { readHistory } from './history';
 import { readOverview } from './overview';
 import { readProject } from './project';
 import { GitHubError, type GitHubFetch } from './projects';
+import { readToolWaits } from './tool-waits';
 import { waitingSince } from './wait-rule';
 import { syncWaits } from './waits';
 
@@ -59,15 +60,19 @@ export function answerWaits(github: GitHubBindings, store: WaitStore) {
     const { more, refused, repositories } = await syncWaits(key, get, store);
     // Names are not stored: a repository the key no longer reads is not shown.
     const listed = new Map(repositories.map((repository) => [repository.id, repository]));
-    const waits = (await store.readOpen())
-      .flatMap((pull) => {
-        const repository = listed.get(pull.repoId);
-        const since = waitingSince(pull);
-        if (!repository || since === null) return [];
-        const url = `${repository.html_url}/pull/${pull.number}`;
-        return [{ repository: repository.name, number: pull.number, url, since: new Date(since).toISOString() }];
-      })
-      .sort((a, b) => a.since.localeCompare(b.since));
-    return Response.json({ waits, more, refused });
+    const gated = (await store.readOpen()).flatMap((pull) => {
+      const repository = listed.get(pull.repoId);
+      const since = waitingSince(pull);
+      if (!repository || since === null) return [];
+      const url = `${repository.html_url}/pull/${pull.number}`;
+      return [{ repository: repository.name, number: pull.number, url, since: new Date(since).toISOString() }];
+    });
+    const tool = await readToolWaits(key, get);
+    // A pull request of the tool with a status of the gate is listed once, with the time the gate gives.
+    const listedUrls = new Set(gated.map(({ url }) => url));
+    // Oldest first, those without a time last.
+    const at = ({ since }: { since: string | null }) => (since ? Date.parse(since) : Number.MAX_SAFE_INTEGER);
+    const waits = [...gated, ...tool.waits.filter(({ url }) => !listedUrls.has(url))].sort((a, b) => at(a) - at(b));
+    return Response.json({ waits, more, refused, toolUnread: tool.unread });
   });
 }

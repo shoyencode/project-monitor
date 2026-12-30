@@ -1,9 +1,1 @@
-[
-  "A pull request of the tool that waits is listed with its link and since when",
-  "A draft, conflicting, closed, merged or auto-merge-off pull request of the tool is not listed",
-  "A pull request of the tool approved or sent back on its last commit is not listed",
-  "An approval of an earlier commit or by someone else does not end the wait of the tool",
-  "The rule of the tool lists no pull request of another repository",
-  "A wait of the tool that GitHub does not date is listed without a time",
-  "A failure to read the tool is said and the other waits are still shown"
-]
+[]

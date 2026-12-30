@@ -1,5 +1,5 @@
 /** The tool that runs the projects has no sheet, so no factory topic: the owner asked to keep it. */
-const TOOL = 'projects-management';
+export const TOOL = 'projects-management';
 
 /**
  * A followed project: a repository the factory created, which it marks with this topic, and has not archived, which

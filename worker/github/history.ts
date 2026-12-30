@@ -3,6 +3,7 @@
  * the date of its issue or pull request, so each list is read, last changed first, only while it can still hold one
  * of the events shown.
  */
+import { isFollowed } from './followed';
 import { type GitHubPost, query } from './overview';
 
 const SHOWN = 50;
@@ -43,7 +44,12 @@ type Item = {
 };
 type List = 'issues' | 'pullRequests';
 type Connection = { nodes: Item[]; pageInfo: Page };
-type Node = { id: string; name: string } & Record<List, Connection>;
+type Node = {
+  id: string;
+  name: string;
+  isArchived: boolean;
+  repositoryTopics: { nodes: { topic: { name: string } }[] };
+} & Record<List, Connection>;
 type Repositories = { viewer: { repositories: { nodes: Node[]; pageInfo: Page } } };
 
 const TYPENAMES =
@@ -69,6 +75,8 @@ export const HISTORY = `query History($after: String) {
       nodes {
         id
         name
+        isArchived
+        repositoryTopics(first: 20) { nodes { topic { name } } }
         ${list('issues')}
         ${list('pullRequests')}
       }
@@ -142,6 +150,9 @@ export async function readHistory(key: string, post: GitHubPost) {
     const data: Repositories = await query<Repositories>(key, post, HISTORY, { after });
     const { nodes, pageInfo } = data.viewer.repositories;
     for (const repository of nodes) {
+      const { name, isArchived, repositoryTopics } = repository;
+      const topics = repositoryTopics.nodes.map(({ topic }) => topic.name);
+      if (!isFollowed({ name, archived: isArchived, topics })) continue;
       take(repository.id, repository.name, 'issues', repository.issues);
       take(repository.id, repository.name, 'pullRequests', repository.pullRequests);
     }

@@ -24,7 +24,9 @@ const page = (items: Fake[], from: number) => ({
 });
 
 /** A GitHub with these repositories, their issues and pull requests last changed first. */
-function github(repositories: { issues?: Fake[]; pulls?: Fake[] }[]) {
+type Repo = { issues?: Fake[]; pulls?: Fake[]; name?: string; topics?: string[]; archived?: boolean };
+
+function github(repositories: Repo[]) {
   const lists = (i: number, from = 0) => ({
     issues: page(repositories[i]?.issues ?? [], from),
     pullRequests: page(repositories[i]?.pulls ?? [], from),
@@ -35,7 +37,13 @@ function github(repositories: { issues?: Fake[]; pulls?: Fake[] }[]) {
       const from = Number(variables.after ?? 0);
       const nodes = repositories
         .slice(from, from + 50)
-        .map((_, i) => ({ id: String(from + i), name: `repo-${from + i}`, ...lists(from + i) }));
+        .map(({ name, topics = ['agent-team'], archived = false }, i) => ({
+          id: String(from + i),
+          name: name ?? `repo-${from + i}`,
+          isArchived: archived,
+          repositoryTopics: { nodes: topics.map((topic) => ({ topic: { name: topic } })) },
+          ...lists(from + i),
+        }));
       const pageInfo = { hasNextPage: from + 50 < repositories.length, endCursor: String(from + 50) };
       return Response.json({ data: { viewer: { repositories: { nodes, pageInfo } } } });
     }
@@ -92,4 +100,16 @@ test('counts a merge once, and keeps a closing that came before it', async () =>
   ];
   const { events } = await readHistory('key', github([{ pulls }]));
   expect(events.map(({ kind }) => kind)).toEqual(['merged', 'closed', 'opened']);
+});
+
+test('shows followed projects and the tool only, and reads no further in the others', async () => {
+  const post = github([
+    { name: 'followed', issues: opened(1, 1) },
+    { name: 'projects-management', topics: [], issues: opened(1, 2) },
+    { name: 'no-topic', topics: ['website'], issues: opened(30, 900) },
+    { name: 'closed-project', archived: true, issues: opened(30, 900) },
+  ]);
+  const { events } = await readHistory('key', post);
+  expect(events.map(({ project }) => project)).toEqual(['projects-management', 'followed']);
+  expect(post).toHaveBeenCalledTimes(1);
 });

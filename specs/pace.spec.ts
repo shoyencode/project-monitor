@@ -31,7 +31,12 @@ async function paceFromServer(page: Page) {
 }
 
 test('The server counts the issues finished in each of the last 8 weeks', async ({ page }) => {
-  expect(await paceFromServer(page)).toEqual({ alpha: ALPHA, beta: BETA, gamma: GAMMA });
+  expect(await paceFromServer(page)).toEqual({
+    alpha: ALPHA,
+    beta: BETA,
+    gamma: GAMMA,
+    'projects-management': [0, 0, 0, 0, 0, 0, 0, 0], // The tool: nothing finished.
+  });
 });
 
 test('Each card shows the issues finished per week over the last 8 weeks', async ({ page }) => {

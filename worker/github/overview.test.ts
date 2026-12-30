@@ -24,6 +24,8 @@ function github(sizes: Sizes[]) {
       url: `https://github.com/owner/repo-${i}`,
       left: { totalCount: open },
       blocked: { totalCount: blocked },
+      isArchived: false,
+      repositoryTopics: { nodes: [{ topic: { name: 'agent-team' } }] },
       inProgress: { nodes: issues },
       closed: closed(count, notPlanned),
     };
@@ -77,6 +79,8 @@ test('counts an issue closed as a duplicate as done, and one closed as not plann
     id: '1',
     left: { totalCount: 0 },
     blocked: { totalCount: 0 },
+    isArchived: false,
+    repositoryTopics: { nodes: [{ topic: { name: 'agent-team' } }] },
     inProgress: { nodes: [] },
     closed: { nodes: reasons.map((stateReason) => ({ stateReason })), pageInfo: { hasNextPage: false } },
   };
@@ -109,6 +113,8 @@ test('counts the finished issues of each of the last 8 weeks, over every page', 
     id: '1',
     left: { totalCount: 0 },
     blocked: { totalCount: 0 },
+    isArchived: false,
+    repositoryTopics: { nodes: [{ topic: { name: 'agent-team' } }] },
     inProgress: { nodes: [] },
     closed: { nodes: first, pageInfo: { hasNextPage: true, endCursor: 'next' } },
   };

@@ -8,6 +8,10 @@ export type Fixture = {
   approvals?: Record<string, Approval[]>;
   statuses?: Record<string, unknown[]>;
   history?: Record<string, { issues: Happened[]; pulls: Happened[] }>;
+  /** More repositories and their data, none of them a followed project. */
+  unfollowed?: More;
+  /** The tool that runs the projects, without the factory topic. */
+  tool?: More;
 };
 
 type Happened = {
@@ -18,6 +22,8 @@ type Happened = {
   events: { event: string; created_at: string; state_reason?: string | null; label?: string }[];
 };
 
+type More = Pick<Fixture, 'repositories' | 'issues' | 'approvals' | 'statuses'>;
+
 /** A pull request of the fixture that only the reading of approval waits sees. */
 type Approval = { number: number; closed_at: string | null; commits: string[]; reviews: unknown[] };
 
@@ -27,7 +33,7 @@ function daysAgo(days?: number) {
 
 /** The answer of the dashboard's query (overview.ts), made from the same issues. The fixture fits in one page. */
 function overview({ repositories, issues }: Fixture) {
-  const nodes = (repositories as Repository[]).map(({ name, full_name, html_url }) => {
+  const nodes = (repositories as Repository[]).map(({ name, full_name, html_url, topics, archived }) => {
     // The fixture dates a closing from today, so that the pace of the tests never changes.
     const listed = (issues[full_name] ?? []) as (Issue & { closed_days_ago?: number })[];
     const own = listed.filter((issue) => !issue.pull_request);
@@ -38,6 +44,8 @@ function overview({ repositories, issues }: Fixture) {
       id: full_name,
       name,
       url: html_url,
+      isArchived: !!archived,
+      repositoryTopics: { nodes: (topics ?? []).map((name) => ({ topic: { name } })) },
       left: { totalCount: open.length },
       blocked: { totalCount: labelled('blocked').length },
       inProgress: {
@@ -64,7 +72,7 @@ const TIMELINE: Record<string, string> = {
 
 /** The answer of the history's query (history.ts). The fixture fits in one page. */
 function history({ repositories, history }: Fixture) {
-  const nodes = (repositories as Repository[]).map(({ name, full_name, html_url }) => {
+  const nodes = (repositories as Repository[]).map(({ name, full_name, html_url, topics, archived }) => {
     const list = (items: Happened[] = [], path: string) => ({
       pageInfo: { hasNextPage: false, endCursor: null },
       nodes: items
@@ -87,13 +95,28 @@ function history({ repositories, history }: Fixture) {
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     });
     const own = history?.[full_name];
-    return { id: full_name, name, issues: list(own?.issues, 'issues'), pullRequests: list(own?.pulls, 'pull') };
+    return {
+      id: full_name,
+      name,
+      isArchived: !!archived,
+      repositoryTopics: { nodes: (topics ?? []).map((name) => ({ topic: { name } })) },
+      issues: list(own?.issues, 'issues'),
+      pullRequests: list(own?.pulls, 'pull'),
+    };
   });
   return { data: { viewer: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } };
 }
 
 /** Stands in for GitHub in dev mode, so that the tests need neither a real key nor the network. */
-export function fixtureFetch(fixture: Fixture): GitHubFetch {
+export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHubFetch {
+  const all: More[] = [followed, tool, unfollowed].filter((part) => part !== undefined);
+  const fixture: Fixture = {
+    ...followed,
+    repositories: all.flatMap((part) => part.repositories),
+    issues: Object.assign({}, ...all.map((part) => part.issues)),
+    approvals: Object.assign({}, ...all.map((part) => part.approvals)),
+    statuses: Object.assign({}, ...all.map((part) => part.statuses)),
+  };
   return async (url, { headers, body }) => {
     if (headers.authorization !== `Bearer ${fixture.key}`) return new Response(null, { status: 401 });
     const { pathname, searchParams } = new URL(url.slice(API.length), API);

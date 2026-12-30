@@ -9,6 +9,7 @@ export function fixtureFetch(fixture: Fixture): GitHubFetch {
     if (headers.authorization !== `Bearer ${fixture.key}`) return new Response(null, { status: 401 });
     const { pathname } = new URL(url.slice(API.length), API);
     if (pathname === '/user/repos') return Response.json(fixture.repositories);
+    if (/^\/repos\/.+\/pulls$/.test(pathname)) return Response.json([]);
     const repository = pathname.match(/^\/repos\/(.+)\/issues$/)?.[1];
     const issues = repository ? fixture.issues[repository] : undefined;
     return issues ? Response.json(issues) : new Response(null, { status: 404 });

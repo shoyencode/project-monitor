@@ -7,7 +7,7 @@ test('The server lists each project with its state, current work and issues done
   const answer = await callApi(page, '/api/projects');
   expect(answer.status).toBe(200);
   const { projects } = JSON.parse(answer.text);
-  expect(projects).toHaveLength(3);
+  expect(projects).toHaveLength(4);
   expect(projects).toEqual(
     expect.arrayContaining([
       expect.objectContaining({

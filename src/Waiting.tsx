@@ -38,13 +38,20 @@ export function Waiting({ onSignedOut }: { onSignedOut: () => void }) {
       <h2 id="waiting">Waiting for your approval</h2>
       {waits.length > 0 && (
         <ul>
-          {waits.map(({ repository, number, url, since }) => (
+          {waits.map(({ repository, number, url, since, unchecked }) => (
             <li key={url} className="card">
               <a href={url}>
                 {repository} #{number}
               </a>
               <span className="muted">
-                since <time dateTime={since}>{time.format(new Date(since))}</time>
+                {since ? (
+                  <>
+                    since <time dateTime={since}>{time.format(new Date(since))}</time>
+                  </>
+                ) : (
+                  'start unknown'
+                )}
+                {unchecked && ', checks not looked at'}
               </span>
             </li>
           ))}

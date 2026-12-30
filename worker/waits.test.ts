@@ -179,3 +179,28 @@ test('the tool stays listed with its waiting pull request, another repository wi
     globalThis.fetch = realFetch;
   }
 });
+
+test('a failure to read the tool is said, and the other waits are still listed', async () => {
+  const { db } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  const data = fixture();
+  data.issues['owner/one'].length = 1;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
+    if (url.endsWith('/graphql')) return new Response(null, { status: 502 });
+    if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
+    if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
+    return fixtureFetch(data)(url, init);
+  }) as typeof fetch;
+  try {
+    const request = new Request('https://example.test/api/waits/sync', {
+      method: 'POST',
+      headers: { origin: 'https://example.test', cookie: '__Host-session=token' },
+    });
+    const response = await respond(request, store, undefined, { GITHUB_TOKEN: 'key' }, waitStore(db));
+    expect(await response.json()).toMatchObject({ waits: [{ repository: 'one', number: 1 }], toolUnread: true });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

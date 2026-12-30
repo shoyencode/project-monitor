@@ -8,6 +8,7 @@ To update before adding any data or access.
 | Sessions: hash of a random token, end date | Stay signed in | Cloudflare D1; the token in an HttpOnly cookie | The server | 30 days, or until sign-out |
 | Challenges: random value, end date | Refuse a replayed answer | Cloudflare D1 | The server | 5 minutes, used once |
 | GitHub key, read-only on issues, pull requests and commit statuses | Read the projects | Cloudflare secret `GITHUB_TOKEN` | The server | Until it expires or is replaced |
+| Approval waits of pull requests, some of private repositories: repository and pull request numbers, commit identifiers, the gate's statuses, the times of the owner's approvals and requested changes, the times a pull request was opened, merged, closed, opened again or force pushed, and when GitHub last refused a repository. No name, title or text | Say what waits for approval, and since when. GitHub deletes the statuses | Cloudflare D1 (`pr_facts`, `pr_commits`, `repo_syncs`) | A signed-in device sees what waits now | Without limit. A repository removed from the key is no longer shown, but its rows stay until deleted by hand |
 | Repository names and addresses, titles and states of issues and pull requests, some private | Show where each project stands | Read from GitHub at each request, not stored | A signed-in device | Not kept |
 
 - Every input is checked in `worker/`, even if the interface already checks it.
@@ -17,4 +18,6 @@ To update before adding any data or access.
   of guesses, so the code must be long (under 16 characters it is refused) and random.
 - The GitHub key is only sent to `api.github.com` and never appears in an answer. How to create it:
   [GITHUB_KEY.md](GITHUB_KEY.md).
+- Opening the dashboard reads GitHub and stores the rows above: only a signed-in device can ask for it, from the
+  application's own pages.
 - A lost device: delete its row in the `passkeys` table, empty `sessions`, and change `SETUP_CODE`.

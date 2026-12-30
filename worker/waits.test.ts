@@ -1,0 +1,109 @@
+/// <reference types="node" />
+import { readdirSync, readFileSync } from 'node:fs';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { expect, test } from 'vitest';
+import { respond } from './api';
+import { sha256, toBase64Url } from './auth/webauthn';
+import { authStore } from './data/auth';
+import { waitStore } from './data/waits';
+import { fixtureFetch } from './github/fixture';
+
+/** D1 on a real SQLite database with our migrations, counting the queries as the free plan does. */
+function database() {
+  const sqlite = new DatabaseSync(':memory:');
+  const folder = new URL('../migrations/', import.meta.url);
+  for (const file of readdirSync(folder).sort()) sqlite.exec(readFileSync(new URL(file, folder), 'utf8'));
+  const count = { queries: 0 };
+  const statement = (sql: string, values: SQLInputValue[] = []) => {
+    const rows = () => {
+      count.queries++;
+      return sqlite.prepare(sql).all(...values);
+    };
+    return {
+      bind: (...bound: SQLInputValue[]) => statement(sql, bound),
+      all: async () => ({ results: rows() }),
+      first: async () => rows()[0] ?? null,
+      run: async () => rows(),
+    };
+  };
+  const batch = async (statements: { run: () => Promise<unknown> }[]) => {
+    for (const each of statements) await each.run();
+  };
+  return { db: { prepare: statement, batch } as unknown as D1Database, count };
+}
+
+const COUNT = 30;
+const COMMITS = 5;
+const waiting = (id: number) => ({
+  id,
+  context: 'gate',
+  state: 'pending',
+  description: 'Waiting for the approval',
+  created_at: '2026-12-29T20:00:00Z',
+  creator: { login: 'github-actions[bot]' },
+});
+
+/** A repository with many open pull requests, the head of each waiting for approval. */
+function fixture() {
+  const issues = Array.from({ length: COUNT }, (_, i) => ({
+    number: i + 1,
+    updated_at: '2026-12-29T20:00:00Z',
+    closed_at: null,
+    pull_request: {},
+  }));
+  const repository = { id: 7, name: 'one', full_name: 'owner/one', html_url: 'https://github.com/owner/one' };
+  return { key: 'key', repositories: [{ ...repository, owner: { login: 'owner' } }], issues: { 'owner/one': issues } };
+}
+
+test('one call makes at most 50 database queries, the session check included, however much it reads', async () => {
+  const { db, count } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  const fake = fixtureFetch(fixture());
+  const realFetch = globalThis.fetch;
+  // The fake GitHub of the tests has no commits: these pages add them, and a waiting status on each head.
+  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
+    const pull = url.match(/pulls\/(\d+)\/commits/)?.[1];
+    if (pull) return Response.json(Array.from({ length: COMMITS }, (_, i) => ({ sha: `${pull}-${i}` })));
+    const head = url.match(/commits\/(\d+)-4\/statuses/)?.[1];
+    return head ? Response.json([waiting(Number(head))]) : fake(url, init);
+  }) as typeof fetch;
+  try {
+    const call = async () => {
+      count.queries = 0;
+      const request = new Request('https://example.test/api/waits/sync', {
+        method: 'POST',
+        headers: { origin: 'https://example.test', cookie: '__Host-session=token' },
+      });
+      const response = await respond(request, store, undefined, { GITHUB_TOKEN: 'key' }, waitStore(db));
+      expect(response.status).toBe(200);
+      expect(count.queries).toBeLessThanOrEqual(50);
+      return (await response.json()) as { waits: { number: number; url: string; since: string }[]; more: boolean };
+    };
+    let answer = await call();
+    expect(answer.more).toBe(true);
+    for (let calls = 1; answer.more && calls < 20; calls++) answer = await call();
+    expect(answer.more).toBe(false);
+    expect(answer.waits).toHaveLength(COUNT);
+    expect(answer.waits[0]).toEqual({
+      repository: 'one',
+      number: 1,
+      url: 'https://github.com/owner/one/pull/1',
+      since: '2026-12-29T20:00:00.000Z',
+    });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('refuses to start a reading for a visitor or for another site', async () => {
+  const { db } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  const post = async (headers: Record<string, string>) => {
+    const request = new Request('https://example.test/api/waits/sync', { method: 'POST', headers });
+    return (await respond(request, store, undefined, {}, waitStore(db))).status;
+  };
+  expect(await post({ origin: 'https://example.test' })).toBe(401);
+  expect(await post({ origin: 'https://other.test', cookie: '__Host-session=token' })).toBe(403);
+});

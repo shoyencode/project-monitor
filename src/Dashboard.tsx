@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ProjectCard } from './ProjectCard';
 import { fetchProjects, type Project } from './projects';
+import { Waiting } from './Waiting';
 
 type State = { projects: Project[] } | { error: string } | 'loading';
 
@@ -60,10 +61,13 @@ export function Dashboard({ onSignedOut }: { onSignedOut: () => void }) {
     );
   }
   return (
-    <div className="cards">
-      {state.projects.map((project) => (
-        <ProjectCard key={project.url} project={project} />
-      ))}
-    </div>
+    <>
+      <Waiting onSignedOut={onSignedOut} />
+      <div className="cards">
+        {state.projects.map((project) => (
+          <ProjectCard key={project.url} project={project} />
+        ))}
+      </div>
+    </>
   );
 }

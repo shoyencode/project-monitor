@@ -167,6 +167,32 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+.waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+
+.waiting ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.waiting li {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.waiting p {
+  margin: 0;
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min-width), 100%), 1fr));
@@ -291,6 +317,7 @@ h2 {
 }
 
 /* A link that is alone on its line stays easy to touch. */
+.waiting a,
 .card-title a,
 .links a,
 .items a {

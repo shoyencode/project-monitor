@@ -1,7 +1,16 @@
 import { API, type GitHubFetch, type Issue, type Repository } from './projects';
 
 /** The shape of specs/fixtures/github.json. */
-export type Fixture = { key: string; repositories: unknown[]; issues: Record<string, unknown[]> };
+export type Fixture = {
+  key: string;
+  repositories: unknown[];
+  issues: Record<string, unknown[]>;
+  approvals?: Record<string, Approval[]>;
+  statuses?: Record<string, unknown[]>;
+};
+
+/** A pull request of the fixture that only the reading of approval waits sees. */
+type Approval = { number: number; closed_at: string | null; commits: string[]; reviews: unknown[] };
 
 /** The answer of the dashboard's query (overview.ts), made from the same issues. The fixture fits in one page. */
 function overview({ repositories, issues }: Fixture) {
@@ -32,12 +41,27 @@ function overview({ repositories, issues }: Fixture) {
 export function fixtureFetch(fixture: Fixture): GitHubFetch {
   return async (url, { headers }) => {
     if (headers.authorization !== `Bearer ${fixture.key}`) return new Response(null, { status: 401 });
-    const { pathname } = new URL(url.slice(API.length), API);
+    const { pathname, searchParams } = new URL(url.slice(API.length), API);
     if (pathname === '/graphql') return Response.json(overview(fixture));
     if (pathname === '/user/repos') return Response.json(fixture.repositories);
-    if (/^\/repos\/.+\/pulls$/.test(pathname)) return Response.json([]);
-    const repository = pathname.match(/^\/repos\/(.+)\/issues$/)?.[1];
-    const issues = repository ? fixture.issues[repository] : undefined;
-    return issues ? Response.json(issues) : new Response(null, { status: 404 });
+    const [, name, rest] = pathname.match(/^\/repos\/([^/]+\/[^/]+)\/(.+)$/) ?? [];
+    const approvals = fixture.approvals?.[name as string] ?? [];
+    if (rest && /^issues\/\d+\/events$/.test(rest)) return Response.json([]);
+    const sha = rest?.match(/^commits\/([^/]+)\/statuses$/)?.[1];
+    if (sha) return Response.json(fixture.statuses?.[sha] ?? []);
+    if (rest === 'pulls') return Response.json(approvals.filter((pull) => !pull.closed_at));
+    const [, number, list] = rest?.match(/^pulls\/(\d+)\/(reviews|commits)$/) ?? [];
+    if (list) {
+      const pull = approvals.find((each) => each.number === Number(number));
+      const commits = pull?.commits.map((sha) => ({ sha }));
+      return Response.json((list === 'reviews' ? pull?.reviews : commits) ?? []);
+    }
+    const issues = rest === 'issues' ? fixture.issues[name as string] : undefined;
+    if (!issues) return new Response(null, { status: 404 });
+    // GitHub dates every issue. The fixture does not, and what is stored about a pull request needs a date.
+    const dated = issues.map((issue) => ({ created_at: '2026-01-01T00:00:00Z', ...(issue as object) }));
+    // Only the reading of approval waits asks for what changed `since`: it also gets the closed pull requests.
+    const closed = searchParams.has('since') ? approvals.filter((pull) => pull.closed_at) : [];
+    return Response.json([...dated, ...closed.map((pull) => ({ ...pull, pull_request: {} }))]);
   };
 }

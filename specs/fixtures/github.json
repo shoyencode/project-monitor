@@ -660,5 +660,534 @@
         "creator": { "login": "github-actions[bot]" }
       }
     ]
+  },
+  "history": {
+    "owner/alpha": {
+      "issues": [
+        {
+          "number": 1,
+          "title": "Build the sign-in page",
+          "created_at": "2026-12-29T08:00:00Z",
+          "events": [
+            {
+              "event": "labeled",
+              "created_at": "2026-12-29T16:00:00Z",
+              "label": "in-progress"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "title": "Add search",
+          "created_at": "2026-12-29T08:10:00Z",
+          "events": [
+            {
+              "event": "labeled",
+              "created_at": "2026-12-29T08:11:00Z",
+              "label": "ready"
+            },
+            {
+              "event": "closed",
+              "created_at": "2026-12-29T09:00:00Z",
+              "state_reason": "completed"
+            },
+            {
+              "event": "reopened",
+              "created_at": "2026-12-29T10:00:00Z"
+            },
+            {
+              "event": "labeled",
+              "created_at": "2026-12-29T11:00:00Z",
+              "label": "blocked"
+            },
+            {
+              "event": "unlabeled",
+              "created_at": "2026-12-29T12:00:00Z",
+              "label": "blocked"
+            },
+            {
+              "event": "labeled",
+              "created_at": "2026-12-29T13:00:00Z",
+              "label": "in-progress"
+            },
+            {
+              "event": "unlabeled",
+              "created_at": "2026-12-29T14:00:00Z",
+              "label": "in-progress"
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "title": "Set up the project",
+          "created_at": "2026-12-29T08:20:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-12-29T15:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 6,
+          "title": "Dropped idea",
+          "created_at": "2026-12-29T08:30:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-12-29T17:00:00Z",
+              "state_reason": "not_planned"
+            }
+          ]
+        }
+      ],
+      "pulls": [
+        {
+          "number": 5,
+          "title": "A pull request, not an issue",
+          "created_at": "2026-12-29T18:00:00Z",
+          "events": []
+        }
+      ]
+    },
+    "owner/beta": {
+      "issues": [
+        {
+          "number": 1,
+          "title": "Waiting for an access",
+          "created_at": "2026-12-29T08:40:00Z",
+          "events": [
+            {
+              "event": "labeled",
+              "created_at": "2026-12-29T15:30:00Z",
+              "label": "blocked"
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "title": "First step",
+          "created_at": "2026-12-29T08:50:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-12-29T16:30:00Z",
+              "state_reason": "duplicate"
+            }
+          ]
+        }
+      ],
+      "pulls": [
+        {
+          "number": 4,
+          "title": "Half-written change",
+          "created_at": "2026-12-29T17:30:00Z",
+          "events": []
+        },
+        {
+          "number": 5,
+          "title": "Accepted change",
+          "created_at": "2026-12-29T12:30:00Z",
+          "merged_at": "2026-12-29T18:30:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-12-29T18:30:00Z",
+              "state_reason": null
+            }
+          ]
+        },
+        {
+          "number": 6,
+          "title": "Abandoned change",
+          "created_at": "2026-12-29T13:30:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-12-29T19:00:00Z",
+              "state_reason": null
+            }
+          ]
+        }
+      ]
+    },
+    "owner/gamma": {
+      "issues": [
+        {
+          "number": 1,
+          "title": "Everything",
+          "created_at": "2026-12-01T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-12-01T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 101,
+          "title": "Old task 101",
+          "created_at": "2026-11-01T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-01T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 102,
+          "title": "Old task 102",
+          "created_at": "2026-11-02T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-02T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 103,
+          "title": "Old task 103",
+          "created_at": "2026-11-03T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-03T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 104,
+          "title": "Old task 104",
+          "created_at": "2026-11-04T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-04T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 105,
+          "title": "Old task 105",
+          "created_at": "2026-11-05T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-05T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 106,
+          "title": "Old task 106",
+          "created_at": "2026-11-06T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-06T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 107,
+          "title": "Old task 107",
+          "created_at": "2026-11-07T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-07T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 108,
+          "title": "Old task 108",
+          "created_at": "2026-11-08T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-08T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 109,
+          "title": "Old task 109",
+          "created_at": "2026-11-09T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-09T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 110,
+          "title": "Old task 110",
+          "created_at": "2026-11-10T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-10T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 111,
+          "title": "Old task 111",
+          "created_at": "2026-11-11T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-11T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 112,
+          "title": "Old task 112",
+          "created_at": "2026-11-12T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-12T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 113,
+          "title": "Old task 113",
+          "created_at": "2026-11-13T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-13T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 114,
+          "title": "Old task 114",
+          "created_at": "2026-11-14T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-14T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 115,
+          "title": "Old task 115",
+          "created_at": "2026-11-15T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-15T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 116,
+          "title": "Old task 116",
+          "created_at": "2026-11-16T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-16T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 117,
+          "title": "Old task 117",
+          "created_at": "2026-11-17T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-17T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 118,
+          "title": "Old task 118",
+          "created_at": "2026-11-18T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-18T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 119,
+          "title": "Old task 119",
+          "created_at": "2026-11-19T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-19T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 120,
+          "title": "Old task 120",
+          "created_at": "2026-11-20T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-20T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 121,
+          "title": "Old task 121",
+          "created_at": "2026-11-21T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-21T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 122,
+          "title": "Old task 122",
+          "created_at": "2026-11-22T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-22T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 123,
+          "title": "Old task 123",
+          "created_at": "2026-11-23T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-23T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 124,
+          "title": "Old task 124",
+          "created_at": "2026-11-24T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-24T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 125,
+          "title": "Old task 125",
+          "created_at": "2026-11-25T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-25T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 126,
+          "title": "Old task 126",
+          "created_at": "2026-11-26T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-26T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 127,
+          "title": "Old task 127",
+          "created_at": "2026-11-27T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-27T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 128,
+          "title": "Old task 128",
+          "created_at": "2026-11-28T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-28T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 129,
+          "title": "Old task 129",
+          "created_at": "2026-11-29T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-29T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        },
+        {
+          "number": 130,
+          "title": "Old task 130",
+          "created_at": "2026-11-30T09:00:00Z",
+          "events": [
+            {
+              "event": "closed",
+              "created_at": "2026-11-30T10:00:00Z",
+              "state_reason": "completed"
+            }
+          ]
+        }
+      ],
+      "pulls": []
+    }
   }
 }

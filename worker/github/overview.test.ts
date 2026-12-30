@@ -71,6 +71,20 @@ test('counts and orders the states as the dashboard rules say', async () => {
   expect(projects[0]?.currentWork).toEqual([{ number: 1, title: 'Issue 1', url: 'u' }]);
 });
 
+test('counts an issue closed as a duplicate as done, and one closed as not planned not', async () => {
+  const reasons = ['COMPLETED', 'DUPLICATE', null, 'NOT_PLANNED'];
+  const node = {
+    id: '1',
+    left: { totalCount: 0 },
+    blocked: { totalCount: 0 },
+    inProgress: { nodes: [] },
+    closed: { nodes: reasons.map((stateReason) => ({ stateReason })), pageInfo: { hasNextPage: false } },
+  };
+  const post: GitHubPost = async () =>
+    Response.json({ data: { viewer: { repositories: { nodes: [node], pageInfo: { hasNextPage: false } } } } });
+  expect((await readOverview('key', post))[0]?.done).toBe(3);
+});
+
 test('sends the key to GitHub only, and fails on a refusal or a partial answer', async () => {
   const post = github([{ closed: 0 }]);
   await readOverview('key', post);

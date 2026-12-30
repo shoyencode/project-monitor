@@ -35,6 +35,9 @@ export type RepoSync = {
 /** An open pull request: its commits now, and what is stored about it. */
 export type OpenPull = { repoId: number; number: number; shas: string[]; facts: Fact[] };
 
+/** A pull request with something stored since a time: `others` are the commits that were the head of another one. */
+export type StoredPull = OpenPull & { heads: string[]; others: string[] };
+
 export type WaitStore = ReturnType<typeof waitStore>;
 
 /**
@@ -72,6 +75,43 @@ export function waitStore(db: D1Database) {
         shas: JSON.parse(shas),
         facts: of.get(`${repoId} ${number}`) ?? [],
       }));
+    },
+
+    /** The pull requests with something stored since `since`, with all their facts. Three queries. */
+    async readSince(since: number): Promise<StoredPull[]> {
+      const sql = `SELECT repo_id AS repoId, number, source, github_id AS githubId, sha, kind, at FROM pr_facts
+        WHERE (repo_id, number) IN (SELECT repo_id, number FROM pr_facts WHERE at >= ?)`;
+      const facts = (await db.prepare(sql).bind(since).all<Fact>()).results;
+      if (!facts.length) return [];
+      type Row = { repoId: number; number: number; head: string; shas: string };
+      const columns = 'SELECT repo_id AS repoId, number, head, shas FROM pr_commits';
+      const keys = JSON.stringify(facts.map((fact) => [fact.repoId, fact.number]));
+      const own = `${columns} WHERE (repo_id, number) IN (SELECT value->>0, value->>1 FROM json_each(?)) ORDER BY seen_at`;
+      const rows = (await db.prepare(own).bind(keys).all<Row>()).results;
+      const commits = JSON.stringify([...new Set(facts.flatMap((fact) => fact.sha ?? []))]);
+      const all = `${columns} WHERE head IN (SELECT value FROM json_each(?))`;
+      const heads = (await db.prepare(all).bind(commits).all<Row>()).results;
+
+      const pulls = new Map<string, StoredPull>();
+      for (const fact of facts) {
+        const { repoId, number } = fact;
+        const key = `${repoId} ${number}`;
+        const pull = pulls.get(key) ?? { repoId, number, facts: [], shas: [], heads: [], others: [] };
+        pulls.set(key, pull);
+        pull.facts.push(fact);
+      }
+      for (const row of rows) {
+        const pull = pulls.get(`${row.repoId} ${row.number}`);
+        if (!pull) continue;
+        // In the order seen: the last list is the current one.
+        pull.shas = JSON.parse(row.shas);
+        pull.heads.push(row.head);
+      }
+      for (const pull of pulls.values()) {
+        const elsewhere = heads.filter((row) => row.repoId === pull.repoId && row.number !== pull.number);
+        pull.others = elsewhere.map((row) => row.head);
+      }
+      return [...pulls.values()];
     },
 
     /** Saves at once what one call read: a mark of where to resume is never kept without what was read. */

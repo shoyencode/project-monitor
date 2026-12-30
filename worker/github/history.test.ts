@@ -121,3 +121,40 @@ test('stays within the request limit when the repositories used it up and a list
   expect((await readHistory('key', post)).partial).toBe(true);
   expect(post).toHaveBeenCalledTimes(40);
 });
+
+test('shows the approval asked on a pull request that no list was read down to, or says one is missing', async () => {
+  // The first page of the second repository already holds 50 events, all newer than what follows its 20 pulls.
+  const events = (at: number): Fake => ({ updated: at, created: at, merged: at, events: [['ReopenedEvent', at]] });
+  const pulls = Array.from({ length: 21 }, (_, i) => events(900 - i));
+  const fake = github([{ pulls }, { issues: opened(60, 1000) }]);
+  const post = vi.fn<GitHubPost>(async (url, init) => {
+    const { query, variables } = JSON.parse(init.body);
+    if (query.startsWith('query WaitedPulls')) {
+      const pullRequest = variables.n0 === 99 ? { number: 99, title: 'Old pull', url: 'u99' } : null;
+      return Response.json({ data: { p0: { name: 'repo-0', pullRequest } } });
+    }
+    const response = await fake(url, init);
+    const body = (await response.json()) as {
+      data: { viewer?: { repositories: { nodes: { databaseId?: number }[] } } };
+    };
+    for (const [i, node] of (body.data.viewer?.repositories.nodes ?? []).entries()) node.databaseId = i;
+    return Response.json(body);
+  });
+  const asked = (number: number) => async () => {
+    const at = Date.parse(day(2000));
+    const status = {
+      repoId: 0,
+      number,
+      source: 'status' as const,
+      githubId: 1,
+      sha: 'a',
+      kind: 'waiting' as const,
+      at,
+    };
+    return [{ repoId: 0, number, facts: [status], shas: ['a'], heads: ['a'], others: [] }];
+  };
+  const found = await readHistory('key', post, asked(99));
+  expect(found.events[0]).toMatchObject({ project: 'repo-0', title: 'Old pull', kind: 'approval_asked' });
+  expect(found.partial).toBe(false);
+  expect((await readHistory('key', post, asked(98))).partial).toBe(true);
+});

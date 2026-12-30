@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchHistory, type HistoryEvent } from './projects';
+import { fetchHistory, type HistoryEvent, type WaitStats } from './projects';
 
-type State = { events: HistoryEvent[]; partial?: boolean } | { error: string } | 'loading';
+import { Waits } from './Waits';
+import { readWaits } from './waits';
+
+type Read = { events: HistoryEvent[]; partial?: boolean; waits?: WaitStats; problem?: string };
+type State = Read | { error: string } | 'loading';
 
 const time = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -16,6 +20,8 @@ const WHAT: Record<HistoryEvent['kind'], (item: string) => string> = {
   unblocked: () => '“blocked” removed',
   started: () => '“in-progress” added',
   stopped: () => '“in-progress” removed',
+  approval_asked: () => 'Approval asked',
+  approval_given: () => 'Approval given',
 };
 
 /** What changed lately in all projects. Nothing here lets the reader act. */
@@ -25,9 +31,12 @@ export function History({ onSignedOut }: { onSignedOut: () => void }) {
   const load = useCallback(async () => {
     setState('loading');
     try {
+      // The approvals come from what is stored: what is new is read first. A failure there does not hide the rest.
+      const read = await readWaits();
+      if (read === 'signed-out') return onSignedOut();
       const history = await fetchHistory();
       if (history === 'signed-out') onSignedOut();
-      else setState(history);
+      else setState({ ...history, problem: read.problem });
     } catch (problem) {
       setState({ error: (problem as Error).message });
     }
@@ -57,6 +66,8 @@ export function History({ onSignedOut }: { onSignedOut: () => void }) {
       ) : (
         <>
           {state.partial && <p className="alert">Some events may be missing: there was too much to read.</p>}
+          {state.problem && <p className="muted">{state.problem}</p>}
+          {state.waits && <Waits {...state.waits} />}
           {state.events.length === 0 ? (
             <div className="card notice">
               <h2>Nothing has happened yet</h2>

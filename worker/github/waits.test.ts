@@ -19,6 +19,7 @@ function memory() {
     },
     readSyncs: async () => [...syncs.values()],
     readOpen: async () => [],
+    readSince: async () => [],
   };
   const read = () => [...facts.values()];
   // The pull requests of the fake GitHub add their own 'opened' fact: most tests look at the others.
@@ -177,4 +178,18 @@ test('does not let refused repositories use up every call', async () => {
   for (let call = 1; answer.more && call < 5; call++) answer = await syncWaits('key', get, store, NOW + call);
   expect(answer).toMatchObject({ more: false, refused: true });
   expect(syncs.get(45)).toMatchObject({ completedAt: expect.any(Number) });
+});
+
+test('stores that a pull request now merged had been opened again since it was read closed', async () => {
+  const pull = { number: 1, created_at: `${day}19:00:00Z`, updated_at: `${day}23:00:00Z` };
+  const closed = (at: string, merged: boolean) => ({
+    '/repos/owner/one/issues': [{ ...pull, closed_at: at, pull_request: { merged_at: merged ? at : null } }],
+    '/repos/owner/one/pulls': [],
+  });
+  const event = (id: number, name: string) => ({ id, event: name, created_at: `${day}20:0${id}:00Z` });
+  const events = { '/repos/owner/one/issues/1/events': [event(1, 'closed'), event(2, 'reopened')] };
+  const { store, pulls } = memory();
+  await syncWaits('key', github(0, 0, closed(`${day}20:01:00Z`, false)), store, NOW);
+  await syncWaits('key', github(0, 0, { ...closed(`${day}21:00:00Z`, true), ...events }), store, NOW + 600_000);
+  expect(pulls().map(({ kind }) => kind)).toContain('reopened');
 });

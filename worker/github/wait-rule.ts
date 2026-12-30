@@ -1,5 +1,5 @@
 /** Since when a pull request waits for approval, from what is stored about it. */
-import type { OpenPull } from '../data/waits';
+import type { OpenPull, StoredPull } from '../data/waits';
 
 /**
  * Returns the time of the request the pull request still waits on, or null when it waits for nothing.
@@ -23,9 +23,76 @@ export function waitingSince({ facts, shas }: OpenPull) {
       closed = true;
       since = null;
     } else if (kind === 'reopened') closed = false;
-    else if (kind === 'force_pushed' || kind === 'changes_requested') since = null;
-    // The gate ignores an approval of another commit, so the pull request still waits.
-    else if (kind === 'approved' && sha === head) since = null;
+    else if (kind === 'force_pushed') since = null;
+    // A verdict on another commit is not about this wait: the pull request still waits.
+    else if ((kind === 'approved' || kind === 'changes_requested') && sha === head) since = null;
   }
   return since;
+}
+
+/** One request for approval. `until` is null while it is not over. */
+export type PastWait = { since: number; until: number | null; approved: boolean };
+
+/**
+ * Every wait of a pull request, also the ones that are over. A wait is over at the first of: the owner approving the
+ * waiting commit or asking for changes, a failure of the gate on it, a status of the gate on a newer commit, a force
+ * push, a closing or a merge. A commit that was the head of another pull request and never of this one says nothing
+ * here.
+ */
+export function waitsOf({ facts, shas, heads, others }: StoredPull): PastWait[] {
+  const approved = facts.flatMap(({ kind, sha }) => (kind === 'approved' && sha ? [sha] : []));
+  const own = new Set([...heads, ...approved, shas.at(-1)]);
+  const elsewhere = new Set(others);
+  const opened = facts.find(({ kind }) => kind === 'opened')?.at ?? 0;
+  const waits: PastWait[] = [];
+  let waiting: { since: number; sha: string } | null = null;
+  let closed = false;
+  // The commits in the order the gate first spoke of them since the last force push.
+  let spoken: string[] = [];
+  const end = (at: number, approved = false) => {
+    if (waiting) waits.push({ since: waiting.since, until: at, approved });
+    waiting = null;
+  };
+  for (const { source, kind, sha, at } of [...facts].sort((a, b) => a.at - b.at || a.githubId - b.githubId)) {
+    if (source === 'status') {
+      if (closed || at < opened || !sha || (elsewhere.has(sha) && !own.has(sha))) continue;
+      const last = spoken.at(-1);
+      if (sha !== last) {
+        // A status of an older commit, whether or not a wait is open, is not about this pull request now.
+        const before = !!last && shas.includes(sha) && shas.indexOf(sha) < shas.indexOf(last);
+        if (spoken.includes(sha) || before) continue;
+        spoken.push(sha);
+        if (waiting && waiting.sha !== sha) end(at);
+      }
+      if (kind === 'waiting') waiting ??= { since: at, sha };
+      else if (kind === 'failure') end(at);
+    } else if (kind === 'closed' || kind === 'merged') {
+      closed = true;
+      end(at);
+    } else if (kind === 'reopened') closed = false;
+    else if (kind === 'force_pushed') {
+      // A push back to an earlier commit counts again.
+      spoken = [];
+      end(at);
+    } else if ((kind === 'approved' || kind === 'changes_requested') && sha === waiting?.sha)
+      end(at, kind === 'approved');
+  }
+  if (waiting) waits.push({ since: waiting.since, until: null, approved: false });
+  return waits;
+}
+
+export const STATS_PERIOD = 30 * 24 * 3_600_000;
+export type WaitStats = { count: number; median: number; longest: number };
+
+/** The waits that ended in the 30 days before `now`, in milliseconds. No sum: waits overlap. */
+export function waitStats(waits: PastWait[], now: number): WaitStats {
+  const lengths = waits
+    .flatMap(({ since, until }) =>
+      until !== null && until >= now - STATS_PERIOD && until <= now ? [until - since] : [],
+    )
+    .sort((a, b) => a - b);
+  const middle = (i: number) => lengths[i] ?? 0;
+  const half = (lengths.length - 1) / 2;
+  const median = (middle(Math.floor(half)) + middle(Math.ceil(half))) / 2;
+  return { count: lengths.length, median, longest: lengths.at(-1) ?? 0 };
 }

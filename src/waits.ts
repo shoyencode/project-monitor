@@ -33,3 +33,30 @@ export function progress({ more, refused, toolUnread }: Pick<Answer, 'more' | 'r
   }
   return { reading, problem };
 }
+
+/** Reads all that is new about approval waits, over as many calls as it takes. Says what went wrong, if anything. */
+export async function readWaits(): Promise<'signed-out' | { problem?: string }> {
+  try {
+    for (let call = 1; ; call++) {
+      const answer = await syncWaits();
+      if (answer === 'signed-out') return answer;
+      const { reading, problem } = progress(answer, call);
+      if (!reading) return { problem };
+    }
+  } catch (error) {
+    return { problem: `Approval waits could not be read. ${(error as Error).message}` };
+  }
+}
+
+/** A length of time in its two largest units. */
+export function duration(milliseconds: number) {
+  const seconds = Math.round(milliseconds / 1000);
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const two = (large: number, unit: string, small: number, other: string) =>
+    small ? `${large} ${unit} ${small} ${other}` : `${large} ${unit}`;
+  if (minutes < 1440) return two(Math.floor(minutes / 60), 'h', minutes % 60, 'min');
+  const hours = Math.round(minutes / 60);
+  return two(Math.floor(hours / 24), 'd', hours % 24, 'h');
+}

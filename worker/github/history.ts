@@ -2,9 +2,12 @@
  * The latest events of all projects, read from GitHub's GraphQL API: 50 repositories per request. An event changes
  * the date of its issue or pull request, so each list is read, last changed first, only while it can still hold one
  * of the events shown.
+ * The approvals asked and given come from what is stored (data/waits.ts), for the pull requests read here.
  */
+import type { StoredPull } from '../data/waits';
 import { isFollowed } from './followed';
 import { type GitHubPost, query } from './overview';
+import { STATS_PERIOD, waitStats, waitsOf } from './wait-rule';
 
 const SHOWN = 50;
 /** The free plan allows 50 outgoing requests for one incoming request. */
@@ -20,7 +23,9 @@ export type Kind =
   | 'blocked'
   | 'unblocked'
   | 'started'
-  | 'stopped';
+  | 'stopped'
+  | 'approval_asked'
+  | 'approval_given';
 export type HistoryEvent = {
   project: string;
   type: 'issue' | 'pull';
@@ -46,6 +51,7 @@ type List = 'issues' | 'pullRequests';
 type Connection = { nodes: Item[]; pageInfo: Page };
 type Node = {
   id: string;
+  databaseId: number;
   name: string;
   isArchived: boolean;
   repositoryTopics: { nodes: { topic: { name: string } }[] };
@@ -74,6 +80,7 @@ export const HISTORY = `query History($after: String) {
       pageInfo { hasNextPage endCursor }
       nodes {
         id
+        databaseId
         name
         isArchived
         repositoryTopics(first: 20) { nodes { topic { name } } }
@@ -122,16 +129,40 @@ function eventsOf(project: string, field: List, item: Item) {
   return events;
 }
 
+/** The number, title and address of pull requests that no list has given: `p0`, `p1`… answer `$id0` and `$n0`… */
+export function waitedPulls(count: number) {
+  const indexes = Array.from({ length: count }, (_, i) => i);
+  const variables = indexes.map((i) => `$id${i}: ID!, $n${i}: Int!`).join(', ');
+  const fields = indexes.map(
+    (i) => `p${i}: node(id: $id${i}) { ... on Repository { name pullRequest(number: $n${i}) { number title url } } }`,
+  );
+  return `query WaitedPulls(${variables}) {\n${fields.join('\n')}\n}`;
+}
+
+type Waited = { name: string; pullRequest: { title: string; url: string } | null } | null;
+
 type Pending = { id: string; project: string; field: List; cursor: string; oldest: string };
 
-/** The latest 50 events, newest first. `partial` says that there was too much to read in one request. */
-export async function readHistory(key: string, post: GitHubPost) {
+/** The stored pull requests with something said since a time. */
+type ReadStored = (since: number) => Promise<StoredPull[]>;
+type Seen = Pick<HistoryEvent, 'project' | 'title' | 'url'>;
+
+/**
+ * The latest 50 events, newest first, and the statistics of the approval waits of the followed repositories.
+ * `partial` says that there was too much to read in one request.
+ */
+export async function readHistory(key: string, post: GitHubPost, stored?: ReadStored, now = Date.now()) {
+  const followed = new Set<number>();
+  const pulls = new Map<string, Seen>();
+  const ids = new Map<string, number>();
   let events: HistoryEvent[] = [];
   let pending: Pending[] = [];
   let requests = 0;
   let partial = false;
 
   const take = (id: string, project: string, field: List, { nodes, pageInfo }: Connection) => {
+    if (field === 'pullRequests')
+      for (const { number, title, url } of nodes) pulls.set(`${ids.get(id)} ${number}`, { project, title, url });
     events = events.concat(nodes.flatMap((item) => eventsOf(project, field, item)));
     const oldest = nodes.at(-1)?.updatedAt;
     if (pageInfo.hasNextPage && pageInfo.endCursor && oldest)
@@ -153,6 +184,8 @@ export async function readHistory(key: string, post: GitHubPost) {
       const { name, isArchived, repositoryTopics } = repository;
       const topics = repositoryTopics.nodes.map(({ topic }) => topic.name);
       if (!isFollowed({ name, archived: isArchived, topics })) continue;
+      followed.add(repository.databaseId);
+      ids.set(repository.id, repository.databaseId);
       take(repository.id, repository.name, 'issues', repository.issues);
       take(repository.id, repository.name, 'pullRequests', repository.pullRequests);
     }
@@ -184,5 +217,67 @@ export async function readHistory(key: string, post: GitHubPost) {
     });
     newest();
   }
-  return { events, partial };
+  if (!stored) return { events, partial };
+
+  // Older than all that is shown, a stored fact adds no line. The statistics need the last 30 days anyway.
+  const shown = events.length === SHOWN ? Date.parse((events.at(-1) as HistoryEvent).at) : 0;
+  const found = (await stored(Math.min(shown, now - STATS_PERIOD)))
+    .filter(({ repoId }) => followed.has(repoId))
+    .map((pull) => ({ ...pull, waits: waitsOf(pull) }));
+
+  // A status of the gate does not change the date of its pull request: a list may not have been read down to it.
+  // No more pull requests than lines can show, the latest first.
+  const latest = ({ waits }: (typeof found)[number]) =>
+    Math.max(
+      0,
+      ...waits.flatMap(({ since, until, approved }) => (approved && until !== null ? [since, until] : [since])),
+    );
+  const unread = found
+    .filter((pull) => !pulls.has(`${pull.repoId} ${pull.number}`) && pull.waits.length && latest(pull) >= shown)
+    .sort((a, b) => latest(b) - latest(a))
+    .slice(0, SHOWN);
+  if (unread.length && requests++ >= MAX_REQUESTS) partial = true;
+  else if (unread.length) {
+    const nodes = new Map([...ids].map(([node, repoId]) => [repoId, node]));
+    const variables = Object.fromEntries(
+      unread.flatMap(({ repoId, number }, i) => [
+        [`id${i}`, nodes.get(repoId) as string],
+        [`n${i}`, number],
+      ]),
+    );
+    try {
+      const data = await query<Record<string, Waited>>(key, post, waitedPulls(unread.length), variables);
+      unread.forEach(({ repoId, number }, i) => {
+        const answer = data[`p${i}`];
+        if (!answer?.pullRequest) partial = true;
+        else {
+          const { title, url } = answer.pullRequest;
+          pulls.set(`${repoId} ${number}`, { project: answer.name, title, url });
+        }
+      });
+    } catch {
+      // The rest of the history is still shown.
+      partial = true;
+    }
+  }
+
+  const waits = found.flatMap((pull) => {
+    const own = pull.waits;
+    const seen = pulls.get(`${pull.repoId} ${pull.number}`);
+    if (!seen) return own;
+    const event = (kind: Kind, at: number): HistoryEvent => ({
+      ...seen,
+      type: 'pull',
+      number: pull.number,
+      kind,
+      at: new Date(at).toISOString(),
+    });
+    for (const { since, until, approved } of own) {
+      events.push(event('approval_asked', since));
+      if (approved && until !== null) events.push(event('approval_given', until));
+    }
+    return own;
+  });
+  newest();
+  return { events, partial, waits: waitStats(waits, now) };
 }

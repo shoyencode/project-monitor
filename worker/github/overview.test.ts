@@ -104,7 +104,7 @@ test('counts the finished issues of each of the last 8 weeks, over every page', 
     stateReason,
     closedAt: new Date(now - days * 24 * 60 * 60 * 1000).toISOString(),
   });
-  const first = [ago(-0.01), ago(6.9), ago(7), ago(1, 'NOT_PLANNED'), ago(55.9), ago(56)];
+  const first = [ago(-0.01), ago(6.9), ago(7), ago(1, 'NOT_PLANNED'), ago(1, 'DUPLICATE'), ago(55.9), ago(56)];
   const node = {
     id: '1',
     left: { totalCount: 0 },
@@ -121,5 +121,5 @@ test('counts the finished issues of each of the last 8 weeks, over every page', 
   const [project] = await readOverview('key', post);
   vi.useRealTimers();
   expect(project?.pace).toEqual([1, 0, 0, 0, 0, 0, 2, 2]);
-  expect(project?.done).toBe(6);
+  expect(project?.done).toBe(7);
 });

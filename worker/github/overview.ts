@@ -101,7 +101,9 @@ export async function readOverview(key: string, post: GitHubPost) {
     for (const { id, closed } of pending) {
       const completed = closed.nodes.filter(({ stateReason }) => stateReason !== 'NOT_PLANNED');
       done.set(id, (done.get(id) ?? 0) + completed.length);
-      const dates = completed.flatMap(({ closedAt }) => closedAt ?? []);
+      // A duplicate counts as done, but nobody finished it that week.
+      const finished = completed.filter(({ stateReason }) => stateReason !== 'DUPLICATE');
+      const dates = finished.flatMap(({ closedAt }) => closedAt ?? []);
       closings.set(id, (closings.get(id) ?? []).concat(dates));
       if (closed.pageInfo.hasNextPage && closed.pageInfo.endCursor)
         next.push({ id, cursor: closed.pageInfo.endCursor });

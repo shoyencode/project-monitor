@@ -1,1 +1,9 @@
-[]
+[
+  "A repository that the factory did not create is left out",
+  "The tool that runs the projects stays, another repository without the topic does not",
+  "A closed project is left out",
+  "The pace of all projects counts followed projects only",
+  "Approval waits are listed for followed projects only",
+  "The server lists each project with its state, current work and issues done and left",
+  "The server counts the issues finished in each of the last 8 weeks"
+]

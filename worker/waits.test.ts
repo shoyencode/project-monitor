@@ -113,3 +113,33 @@ test('refuses to start a reading for a visitor or for another site', async () =>
   expect(await post({ origin: 'https://example.test' })).toBe(401);
   expect(await post({ origin: 'https://other.test', cookie: '__Host-session=token' })).toBe(403);
 });
+
+test('waits stored for a project that is no longer followed are not listed, and stay stored', async () => {
+  const { db } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  const data = fixture();
+  data.issues['owner/one'].length = 1;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
+    if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
+    if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
+    return fixtureFetch(data)(url, init);
+  }) as typeof fetch;
+  const call = async () => {
+    const request = new Request('https://example.test/api/waits/sync', {
+      method: 'POST',
+      headers: { origin: 'https://example.test', cookie: '__Host-session=token' },
+    });
+    const response = await respond(request, store, undefined, { GITHUB_TOKEN: 'key' }, waitStore(db));
+    return ((await response.json()) as { waits: unknown[] }).waits;
+  };
+  try {
+    expect(await call()).toHaveLength(1);
+    Object.assign(data.repositories[0] as object, { archived: true });
+    expect(await call()).toEqual([]);
+    expect(await waitStore(db).readOpen()).toHaveLength(1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

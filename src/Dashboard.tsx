@@ -6,6 +6,18 @@ import { Waiting } from './Waiting';
 
 type State = { projects: Project[] } | { error: string } | 'loading';
 
+export function NoProjects() {
+  return (
+    <div className="card notice">
+      <h2>No projects yet</h2>
+      <p className="muted">
+        No repository that the GitHub key can read has the topic “agent-team” without being archived. Only those are
+        followed projects.
+      </p>
+    </div>
+  );
+}
+
 export function Dashboard({ onSignedOut }: { onSignedOut: () => void }) {
   const [state, setState] = useState<State>('loading');
 
@@ -53,17 +65,7 @@ export function Dashboard({ onSignedOut }: { onSignedOut: () => void }) {
       </div>
     );
   }
-  if (state.projects.length === 0) {
-    return (
-      <div className="card notice">
-        <h2>No projects yet</h2>
-        <p className="muted">
-          No repository that the GitHub key can read has the topic “agent-team” without being archived. Only those are
-          followed projects.
-        </p>
-      </div>
-    );
-  }
+  if (state.projects.length === 0) return <NoProjects />;
   return (
     <>
       <Waiting onSignedOut={onSignedOut} />

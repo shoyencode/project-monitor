@@ -94,8 +94,8 @@ export async function readOverview(key: string, post: GitHubPost) {
   do {
     const data: Repositories = await query<Repositories>(key, post, REPOSITORIES, { after });
     const { nodes, pageInfo } = data.viewer.repositories;
-    const followed = nodes.filter(({ isArchived, repositoryTopics }) =>
-      isFollowed({ archived: isArchived, topics: repositoryTopics.nodes.map(({ topic }) => topic.name) }),
+    const followed = nodes.filter(({ name, isArchived, repositoryTopics }) =>
+      isFollowed({ name, archived: isArchived, topics: repositoryTopics.nodes.map(({ topic }) => topic.name) }),
     );
     repositories.push(...followed);
     after = pageInfo.hasNextPage ? pageInfo.endCursor : null;

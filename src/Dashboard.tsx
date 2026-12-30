@@ -7,11 +7,12 @@ import { readWaiting, Waiting, type Waits } from './Waiting';
 type Data = { projects: Project[]; waiting?: Waits };
 
 /** The projects, then the approval waits. With no project, there is nothing to wait for. */
-const read: Read<Data> = async (open, show) => {
+const read: Read<Data> = async (open, show, before) => {
   const projects = await fetchProjects();
   if (projects === 'signed-out') return projects;
   if (projects.length === 0) return { projects };
-  const waiting = await readWaiting(open, show && ((found) => show({ projects, waiting: found })));
+  const shown = show && ((waiting: Waits) => show({ projects, waiting }));
+  const waiting = await readWaiting(open, shown, before?.waiting?.waits);
   return waiting === 'signed-out' ? waiting : { projects, waiting };
 };
 

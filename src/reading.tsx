@@ -8,9 +8,13 @@ const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', h
 
 /**
  * One reading of a page. `open` says whether the page is still there. `show` is given while nothing is on screen
- * yet: what is passed to it appears before the reading ends.
+ * yet: what is passed to it appears before the reading ends. `before` is what the last reading found.
  */
-export type Read<Data> = (open: () => boolean, show?: (data: Data) => void) => Promise<Data | 'signed-out'>;
+export type Read<Data> = (
+  open: () => boolean,
+  show?: (data: Data) => void,
+  before?: Data,
+) => Promise<Data | 'signed-out'>;
 
 /** `at`: the last reading that succeeded. `tried`: the end of the last reading, whatever its result. */
 type State<Data> = { data?: Data; at?: number; tried?: number; problem?: string; busy: boolean };
@@ -20,18 +24,19 @@ export function useReading<Data>(read: Read<Data>, onSignedOut: () => void) {
   const [state, setState] = useState<State<Data>>({ busy: true });
   const busy = useRef(false);
   const open = useRef(true);
-  const shown = useRef(false);
+  const found = useRef<Data>(undefined);
 
   const reload = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
     setState((before) => ({ ...before, busy: true }));
     const show = (data: Data) => {
-      shown.current = true;
+      found.current = data;
       setState((before) => ({ ...before, data, at: Date.now(), problem: undefined }));
     };
     try {
-      const data = await read(() => open.current, shown.current ? undefined : show);
+      const before = found.current;
+      const data = await read(() => open.current, before ? undefined : show, before);
       if (data === 'signed-out') return onSignedOut();
       show(data);
       setState((before) => ({ ...before, tried: Date.now(), busy: false }));

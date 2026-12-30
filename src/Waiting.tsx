@@ -5,10 +5,14 @@ export type Waits = { waits: Wait[]; reading: boolean; problem?: string };
 const time = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /**
- * Reads the approval waits, over as many calls as it takes. With `show`, each answer is shown as it comes and a
- * failure is said with what was found; without it, a failure fails the whole reading of the page.
+ * Reads the approval waits, over as many calls as it takes. With `show`, each answer is shown as it comes. A
+ * failure is said with the waits `listed` before, or else with those just found.
  */
-export async function readWaiting(open: () => boolean, show?: (waits: Waits) => void): Promise<Waits | 'signed-out'> {
+export async function readWaiting(
+  open: () => boolean,
+  show?: (waits: Waits) => void,
+  listed?: Wait[],
+): Promise<Waits | 'signed-out'> {
   let state: Waits = { waits: [], reading: true };
   show?.(state);
   try {
@@ -21,8 +25,7 @@ export async function readWaiting(open: () => boolean, show?: (waits: Waits) => 
     return state;
   } catch (error) {
     const problem = `Approval waits could not be read. ${(error as Error).message}`;
-    if (!show) throw new Error(problem);
-    return { waits: state.waits, reading: false, problem };
+    return { waits: listed ?? state.waits, reading: false, problem };
   }
 }
 

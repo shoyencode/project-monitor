@@ -140,7 +140,9 @@ test('The history is only shown to a signed-in device', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   const link = page.getByRole('link', { name: 'History' });
-  await expect(link).toBeVisible();
+  // Once the dashboard has read everything: it would otherwise show the sign-in by itself.
+  await expect(page.getByRole('article', { name: 'alpha' })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveCount(0);
   await page.context().clearCookies();
   await link.click();
   await expect(page.getByRole('button', { name: 'Set up this device' })).toBeVisible();

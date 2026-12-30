@@ -136,8 +136,11 @@ test('waits stored for a project that is no longer followed are not listed, and 
   };
   try {
     expect(await call()).toHaveLength(1);
-    Object.assign(data.repositories[0] as object, { archived: true });
-    expect(await call()).toEqual([]);
+    // The common case first: not archived, without the topic. Then a closed project.
+    for (const change of [{ topics: [] }, { topics: ['agent-team'], archived: true }]) {
+      Object.assign(data.repositories[0] as object, change);
+      expect(await call()).toEqual([]);
+    }
     expect(await waitStore(db).readOpen()).toHaveLength(1);
   } finally {
     globalThis.fetch = realFetch;

@@ -1,1 +1,7 @@
-[]
+[
+  "The dashboard says which pull requests wait for approval and since when",
+  "The dashboard keeps reading until the approval waits are complete",
+  "The dashboard says when nothing waits for approval",
+  "The dashboard says when approval waits could not be read and still shows the projects",
+  "Only a signed-in device can start the reading of approval waits"
+]

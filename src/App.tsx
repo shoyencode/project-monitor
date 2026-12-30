@@ -19,6 +19,27 @@ type State = 'loading' | keyof typeof FAILURES | 'signed-out' | 'signed-in';
 /** A request that could not be sent fails with a TypeError. Anything else is an answer the application did not write. */
 const failure = (problem: unknown): State => (problem instanceof TypeError ? 'unreachable' : 'server');
 
+export async function readSession(): Promise<State> {
+  try {
+    const response = await fetch('/api/auth/session');
+    if (!response.ok) return 'server';
+    const answer = await response.json();
+    if (typeof answer?.signedIn !== 'boolean') return 'server';
+    return answer.signedIn ? 'signed-in' : 'signed-out';
+  } catch (problem) {
+    return failure(problem);
+  }
+}
+
+export async function signOut(): Promise<State> {
+  try {
+    const answer = await post<{ signedIn?: unknown } | null>('sign-out');
+    return answer?.signedIn === false ? 'signed-out' : 'server';
+  } catch (problem) {
+    return failure(problem);
+  }
+}
+
 export function App() {
   const [state, setState] = useState<State>('loading');
   const project = useSyncExternalStore(
@@ -31,15 +52,7 @@ export function App() {
 
   const load = useCallback(async () => {
     setState('loading');
-    try {
-      const response = await fetch('/api/auth/session');
-      if (!response.ok) throw new Error('No session answer');
-      const { signedIn } = await response.json();
-      if (typeof signedIn !== 'boolean') throw new Error('No session answer');
-      setState(signedIn ? 'signed-in' : 'signed-out');
-    } catch (problem) {
-      setState(failure(problem));
-    }
+    setState(await readSession());
   }, []);
 
   useEffect(() => {
@@ -89,15 +102,7 @@ export function App() {
         <h1 key={project} tabIndex={-1}>
           {heading}
         </h1>
-        <button
-          type="button"
-          onClick={() =>
-            post('sign-out').then(
-              () => setState('signed-out'),
-              (problem) => setState(failure(problem)),
-            )
-          }
-        >
+        <button type="button" onClick={() => signOut().then(setState)}>
           Sign out
         </button>
       </header>

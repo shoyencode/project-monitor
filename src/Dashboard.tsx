@@ -1,10 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
 import { TotalPace } from './Pace';
 import { ProjectCard } from './ProjectCard';
 import { fetchProjects, type Project } from './projects';
-import { Waiting } from './Waiting';
+import { type Read, Updated, useReading } from './reading';
+import { readWaiting, Waiting, type Waits } from './Waiting';
 
-type State = { projects: Project[] } | { error: string } | 'loading';
+type Data = { projects: Project[]; waiting?: Waits };
+
+/** The projects, then the approval waits. With no project, there is nothing to wait for. */
+const read: Read<Data> = async (open, show) => {
+  const projects = await fetchProjects();
+  if (projects === 'signed-out') return projects;
+  if (projects.length === 0) return { projects };
+  const waiting = await readWaiting(open, show && ((found) => show({ projects, waiting: found })));
+  return waiting === 'signed-out' ? waiting : { projects, waiting };
+};
 
 export function NoProjects() {
   return (
@@ -19,24 +28,21 @@ export function NoProjects() {
 }
 
 export function Dashboard({ onSignedOut }: { onSignedOut: () => void }) {
-  const [state, setState] = useState<State>('loading');
+  const page = useReading(read, onSignedOut);
+  const { data, problem, busy, reload } = page;
 
-  const load = useCallback(async () => {
-    setState('loading');
-    try {
-      const projects = await fetchProjects();
-      if (projects === 'signed-out') onSignedOut();
-      else setState({ projects });
-    } catch (problem) {
-      setState({ error: (problem as Error).message });
+  if (!data) {
+    if (problem && !busy) {
+      return (
+        <div className="card notice" role="alert">
+          <h2>Projects could not be loaded</h2>
+          <p className="muted">{problem}</p>
+          <button type="button" className="primary" onClick={reload}>
+            Try again
+          </button>
+        </div>
+      );
     }
-  }, [onSignedOut]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  if (state === 'loading') {
     return (
       <>
         <p role="status" className="muted">
@@ -54,27 +60,22 @@ export function Dashboard({ onSignedOut }: { onSignedOut: () => void }) {
       </>
     );
   }
-  if ('error' in state) {
-    return (
-      <div className="card notice" role="alert">
-        <h2>Projects could not be loaded</h2>
-        <p className="muted">{state.error}</p>
-        <button type="button" className="primary" onClick={load}>
-          Try again
-        </button>
-      </div>
-    );
-  }
-  if (state.projects.length === 0) return <NoProjects />;
   return (
     <>
-      <Waiting onSignedOut={onSignedOut} />
-      <TotalPace projects={state.projects} />
-      <div className="cards">
-        {state.projects.map((project) => (
-          <ProjectCard key={project.url} project={project} />
-        ))}
-      </div>
+      <Updated {...page} />
+      {data.projects.length === 0 ? (
+        <NoProjects />
+      ) : (
+        <>
+          {data.waiting && <Waiting {...data.waiting} />}
+          <TotalPace projects={data.projects} />
+          <div className="cards">
+            {data.projects.map((project) => (
+              <ProjectCard key={project.url} project={project} />
+            ))}
+          </div>
+        </>
+      )}
     </>
   );
 }

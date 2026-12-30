@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { fetchProject, type Item, type ProjectDetail } from './projects';
-
-type State = { project: ProjectDetail } | { error: string } | 'loading';
+import { Updated, useReading } from './reading';
 
 const STATUSES: Record<Item['status'], { symbol: string; tone: string }> = {
   'In progress': { symbol: '◐', tone: 'progress' },
@@ -18,43 +17,33 @@ const TYPES = { issue: 'Issue', pull: 'Pull request' };
 const BATCH = 50;
 
 export function Project({ name, onSignedOut }: { name: string; onSignedOut: () => void }) {
-  const [state, setState] = useState<State>('loading');
-
-  const load = useCallback(async () => {
-    setState('loading');
-    try {
-      const project = await fetchProject(name);
-      if (project === 'signed-out') onSignedOut();
-      else setState({ project });
-    } catch (problem) {
-      setState({ error: (problem as Error).message });
-    }
-  }, [name, onSignedOut]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const page = useReading(
+    useCallback(() => fetchProject(name), [name]),
+    onSignedOut,
+  );
+  const { data, problem, busy, reload } = page;
 
   return (
     <>
       <p className="links">
         <a href="#/">All projects</a>
-        {typeof state === 'object' && 'project' in state && <a href={state.project.url}>Open on GitHub</a>}
+        {data && <a href={data.url}>Open on GitHub</a>}
       </p>
-      {state === 'loading' ? (
-        <p role="status" className="muted">
-          Loading issues and pull requests…
-        </p>
-      ) : 'error' in state ? (
+      <Updated {...page} />
+      {!data && problem && !busy ? (
         <div className="card notice" role="alert">
           <h2>This project could not be loaded</h2>
-          <p className="muted">{state.error}</p>
-          <button type="button" className="primary" onClick={load}>
+          <p className="muted">{problem}</p>
+          <button type="button" className="primary" onClick={reload}>
             Try again
           </button>
         </div>
+      ) : !data ? (
+        <p role="status" className="muted">
+          Loading issues and pull requests…
+        </p>
       ) : (
-        <Items project={state.project} />
+        <Items project={data} />
       )}
     </>
   );

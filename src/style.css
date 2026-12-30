@@ -34,6 +34,7 @@
   --radius-round: 62.5rem;
   --target-size: 2.75rem;
   --bar-height: 0.375rem;
+  --busy-opacity: 0.6;
   --pace-height: 2rem;
   --card-min-width: 17.5rem;
   --filter-min-width: 8rem;
@@ -141,8 +142,13 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   cursor: progress;
+}
+
+button[aria-disabled="true"] {
+  opacity: var(--busy-opacity);
 }
 
 button.primary {
@@ -192,6 +198,23 @@ h2 {
 
 .waiting p {
   margin: 0;
+}
+
+.updated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.updated p {
+  margin: 0;
+}
+
+.updated .alert {
+  width: 100%;
 }
 
 .cards {

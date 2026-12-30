@@ -1,0 +1,177 @@
+/**
+ * Reads what GitHub says about pull requests waiting for approval and stores it before GitHub deletes it.
+ * It only records: when a wait starts or ends is not decided here.
+ * One call stays within the free Cloudflare plan and says whether to call again.
+ */
+import type { Fact, RepoSync, WaitStore } from '../data/waits';
+import { API, GitHubError, type GitHubFetch } from './projects';
+
+/** The free plan allows 50 outgoing requests for one incoming request. */
+const MAX_REQUESTS = 40;
+/** A repository read this recently is left alone, which also ends the series of calls. */
+const FRESH = 5 * 60_000;
+/** Read again a little before the last reading: GitHub posts a review just before the status that follows it. */
+const OVERLAP = 5 * 60_000;
+/** The first reading goes back as far as GitHub keeps commit statuses by default. */
+const FIRST_READING = 90 * 24 * 3_600_000;
+
+type Repository = { id: number; full_name: string; has_issues?: boolean; owner: { login: string } };
+type Change = {
+  number: number;
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+  merged_at?: string | null;
+};
+type Listed = Change & { pull_request?: { merged_at: string | null } };
+type Review = { id: number; state: string; commit_id: string; submitted_at?: string; user: { login: string } | null };
+type Status = {
+  id: number;
+  context: string;
+  state: string;
+  description: string | null;
+  created_at: string;
+  creator: { login: string } | null;
+};
+
+class OutOfRequests extends Error {}
+
+/** Follows the "next" links of GitHub, counting every request of this call. */
+function reader(key: string, get: GitHubFetch) {
+  let requests = 0;
+  return async <Item>(path: string, wanted: (item: Item) => boolean = () => true) => {
+    const items: Item[] = [];
+    let url: string | undefined = `${API}${path}`;
+    while (url) {
+      if (requests++ === MAX_REQUESTS) throw new OutOfRequests();
+      const response: Response = await get(url, {
+        headers: {
+          accept: 'application/vnd.github+json',
+          authorization: `Bearer ${key}`,
+          'user-agent': 'project-monitor',
+          'x-github-api-version': '2026-03-10',
+        },
+      });
+      if (!response.ok) throw new GitHubError(response.status);
+      const page = (await response.json()) as Item[];
+      items.push(...page.filter(wanted));
+      const next: string | undefined = response.headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
+      // The key is only ever sent to GitHub. A list sorted by date stops at the first item that is not wanted.
+      url = next?.startsWith(`${API}/`) && (!path.includes('sort=updated') || page.every(wanted)) ? next : undefined;
+    }
+    return items;
+  };
+}
+
+type Read = ReturnType<typeof reader>;
+
+/** Every pull request updated since `since`, and every open one: a new status does not count as an update. */
+async function changedPulls(repository: Repository, since: number, read: Read) {
+  const base = `/repos/${repository.full_name}`;
+  // The issue list is much lighter than the list of pull requests, but GitHub refuses it when issues are off.
+  const updated: Change[] =
+    repository.has_issues === false
+      ? await read<Change>(
+          `${base}/pulls?state=all&sort=updated&direction=desc&per_page=100`,
+          (pull) => Date.parse(pull.updated_at) >= since,
+        )
+      : (await read<Listed>(`${base}/issues?state=all&since=${new Date(since).toISOString()}&per_page=100`))
+          .filter((item) => item.pull_request)
+          .map((item) => ({ ...item, merged_at: item.pull_request?.merged_at }));
+  const open = await read<Change>(`${base}/pulls?state=open&per_page=100`);
+  const pulls = new Map([...open, ...updated].map((pull) => [pull.number, pull]));
+  return [...pulls.values()].sort((a, b) => a.number - b.number);
+}
+
+function statusKind({ state, description }: Status): Fact['kind'] {
+  if (state === 'success') return 'success';
+  if (state !== 'pending') return 'failure';
+  return description?.startsWith('Waiting for the approval') ? 'waiting' : 'checking';
+}
+
+/** Stores one pull request, with the statuses from the commit `sync.nextCommit` on, moving that mark as it goes. */
+async function readPull(
+  repository: Repository,
+  pull: Change,
+  sync: RepoSync,
+  now: number,
+  read: Read,
+  store: WaitStore,
+) {
+  const base = `/repos/${repository.full_name}`;
+  const fact = { repoId: repository.id, number: pull.number };
+  const event = (kind: Fact['kind'], time: string): Fact => {
+    const at = Date.parse(time);
+    return { ...fact, source: 'pull', githubId: at, sha: null, kind, at };
+  };
+  const events = [event('opened', pull.created_at)];
+  if (pull.closed_at) events.push(event(pull.merged_at ? 'merged' : 'closed', pull.closed_at));
+  await store.saveFacts(events);
+  const reviews = await read<Review>(`${base}/pulls/${pull.number}/reviews?per_page=100`);
+  await store.saveFacts(
+    reviews.flatMap(({ id, state, commit_id, submitted_at, user }) => {
+      const verdict = state === 'APPROVED' || state === 'CHANGES_REQUESTED';
+      if (!verdict || !submitted_at || user?.login !== repository.owner.login) return [];
+      const kind = state === 'APPROVED' ? 'approved' : 'changes_requested';
+      return [{ ...fact, source: 'review', githubId: id, sha: commit_id, kind, at: Date.parse(submitted_at) }];
+    }),
+  );
+  const commits = await read<{ sha: string }>(`${base}/pulls/${pull.number}/commits?per_page=100`);
+  await store.saveCommits({ ...fact, shas: commits.map(({ sha }) => sha), seenAt: now });
+  for (const { sha } of commits.slice(sync.nextCommit)) {
+    const statuses = await read<Status>(`${base}/commits/${sha}/statuses?per_page=100`);
+    await store.saveFacts(
+      statuses
+        // Anyone who can push may post a status: only those of the gate's workflow count.
+        .filter(({ context, creator }) => context === 'gate' && creator?.login === 'github-actions[bot]')
+        .map((status) => {
+          const at = Date.parse(status.created_at);
+          return { ...fact, source: 'status', githubId: status.id, sha, kind: statusKind(status), at };
+        }),
+    );
+    sync.nextCommit++;
+  }
+}
+
+/** Reads the repositories that are due, the longest unread first. `more` asks for another call. */
+export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore, now = Date.now()) {
+  const read = reader(key, get);
+  const syncs = new Map((await store.readSyncs()).map((sync) => [sync.repoId, sync]));
+  let sync: RepoSync | undefined;
+  let refused: GitHubError | undefined;
+  try {
+    const repositories = await read<Repository>('/user/repos?affiliation=owner&per_page=100');
+    const last = ({ id }: Repository) => syncs.get(id)?.completedAt ?? 0;
+    const due = repositories
+      .filter((repository) => syncs.get(repository.id)?.startedAt || now - last(repository) >= FRESH)
+      .sort((a, b) => last(a) - last(b));
+    for (const repository of due) {
+      try {
+        const found = syncs.get(repository.id);
+        sync = { repoId: repository.id, completedAt: null, startedAt: null, nextNumber: 0, nextCommit: 0, ...found };
+        const startedAt = sync.startedAt ?? now;
+        sync.startedAt = startedAt;
+        const since = sync.completedAt ? sync.completedAt - OVERLAP : now - FIRST_READING;
+        for (const pull of await changedPulls(repository, since, read)) {
+          if (pull.number < sync.nextNumber) continue;
+          if (pull.number !== sync.nextNumber) sync.nextCommit = 0;
+          sync.nextNumber = pull.number;
+          await readPull(repository, pull, sync, now, read, store);
+        }
+        await store.saveSync({ ...sync, completedAt: startedAt, startedAt: null, nextNumber: 0, nextCommit: 0 });
+        sync = undefined;
+      } catch (error) {
+        // One repository that GitHub refuses must not keep the others from being read. 401 refuses the key.
+        if (!(error instanceof GitHubError) || error.status === 401) throw error;
+        refused = error;
+        sync = undefined;
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof OutOfRequests)) throw error;
+    if (sync) await store.saveSync(sync);
+    return { more: true };
+  }
+  if (refused) throw refused;
+  return { more: false };
+}

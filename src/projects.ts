@@ -11,6 +11,8 @@ export type Project = {
 };
 
 const UNREACHABLE = 'Check your connection, then try again.';
+/** The server answered, but not with what the application writes, such as Cloudflare's error page. */
+export const SERVER_PROBLEM = 'The server had a problem. Try again later.';
 
 export type Item = {
   number: number;
@@ -37,15 +39,14 @@ export function openedProject(hash: string) {
 /** Fails with a sentence for the reader. */
 async function read<Answer>(address: string, field: keyof Answer): Promise<Answer | 'signed-out'> {
   let response: Response;
-  let answer: Answer & { error?: string };
   try {
     response = await fetch(address);
-    if (response.status === 401) return 'signed-out';
-    answer = await response.json();
   } catch {
     throw new Error(UNREACHABLE);
   }
-  if (!response.ok || !answer[field]) throw new Error(answer.error ?? UNREACHABLE);
+  if (response.status === 401) return 'signed-out';
+  const answer: (Answer & { error?: string }) | null = await response.json().catch(() => null);
+  if (!response.ok || !answer?.[field]) throw new Error(answer?.error ?? SERVER_PROBLEM);
   return answer;
 }
 

@@ -55,6 +55,7 @@ test('The tool that runs the projects stays, another repository without the topi
   await expectNotFollowed(page, 'delta');
   await expect(page.getByRole('article', { name: 'projects-management' })).toBeVisible();
   await expect(page.getByRole('article', { name: 'delta' })).toHaveCount(0);
+  expect((await callApi(page, '/api/projects/projects-management')).status).toBe(200);
   const listed = await waitingRepositories(page);
   expect(listed).toContain('projects-management');
   expect(listed).not.toContain('delta');

@@ -1,6 +1,7 @@
 import { fixtureFetch } from './fixture';
+import { readOverview } from './overview';
 import { readProject } from './project';
-import { GitHubError, type GitHubFetch, listProjects } from './projects';
+import { GitHubError, type GitHubFetch } from './projects';
 
 /**
  * GITHUB_TOKEN is a secret set by hand online: it can be missing. GITHUB_FIXTURE, only set in dev mode, is the
@@ -30,7 +31,7 @@ async function answer(
 
 /** GET /api/projects. Only call it for a signed-in session. */
 export function answerProjects(github: GitHubBindings) {
-  return answer(github, async (key, get) => Response.json({ projects: await listProjects(key, get) }));
+  return answer(github, async (key, get) => Response.json({ projects: await readOverview(key, get) }));
 }
 
 /** GET /api/projects/:name. Only call it for a signed-in session. */

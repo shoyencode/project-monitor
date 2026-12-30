@@ -1,0 +1,112 @@
+/**
+ * Reads what the dashboard shows from GitHub's GraphQL API: 50 repositories per request and only the fields used,
+ * which keeps a request within the free Cloudflare plan (50 outgoing requests, 10 ms of CPU).
+ * Pull requests are never read. Closed issues are the one list that grows: 100 per repository and per request.
+ */
+import { API, GitHubError } from './projects';
+
+export type GitHubPost = (
+  url: string,
+  init: { method: 'POST'; headers: Record<string, string>; body: string },
+) => Promise<Response>;
+
+type Page = { hasNextPage: boolean; endCursor: string | null };
+type Closed = { nodes: { stateReason: string | null }[]; pageInfo: Page };
+type Repository = {
+  id: string;
+  name: string;
+  url: string;
+  left: { totalCount: number };
+  blocked: { totalCount: number };
+  inProgress: { nodes: { number: number; title: string; url: string }[] };
+  closed: Closed;
+};
+type Repositories = { viewer: { repositories: { nodes: Repository[]; pageInfo: Page } } };
+
+const CLOSED = 'pageInfo { hasNextPage endCursor } nodes { stateReason }';
+
+export const REPOSITORIES = `query Repositories($after: String) {
+  viewer {
+    repositories(first: 50, after: $after, affiliations: [OWNER], ownerAffiliations: [OWNER], orderBy: {field: NAME, direction: ASC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        id
+        name
+        url
+        left: issues(states: [OPEN]) { totalCount }
+        blocked: issues(states: [OPEN], labels: ["blocked"]) { totalCount }
+        inProgress: issues(first: 100, states: [OPEN], labels: ["in-progress"], orderBy: {field: CREATED_AT, direction: DESC}) {
+          nodes { number title url }
+        }
+        closed: issues(first: 100, states: [CLOSED]) { ${CLOSED} }
+      }
+    }
+  }
+}`;
+
+/** The next page of closed issues of several repositories at once: `r0`, `r1`… answer `$id0`, `$id1`… */
+export function moreClosed(count: number) {
+  const numbers = [...Array(count).keys()];
+  const variables = numbers.map((i) => `$id${i}: ID!, $after${i}: String!`).join(', ');
+  const fields = numbers.map(
+    (i) =>
+      `r${i}: node(id: $id${i}) { ... on Repository { closed: issues(first: 100, after: $after${i}, states: [CLOSED]) { ${CLOSED} } } }`,
+  );
+  return `query MoreClosed(${variables}) {\n${fields.join('\n')}\n}`;
+}
+
+async function query<Data>(key: string, post: GitHubPost, text: string, variables: Record<string, string | null>) {
+  const response = await post(`${API}/graphql`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'user-agent': 'project-monitor' },
+    body: JSON.stringify({ query: text, variables }),
+  });
+  if (!response.ok) throw new GitHubError(response.status);
+  const { data, errors } = (await response.json()) as { data?: Data; errors?: unknown[] };
+  // GraphQL answers 200 with errors and partial data: showing it would give wrong counts.
+  if (errors || !data) throw new GitHubError(response.status);
+  return data;
+}
+
+/** The rules for the state and the counts are in docs/DECISIONS.md. */
+export async function readOverview(key: string, post: GitHubPost) {
+  const repositories: Repository[] = [];
+  let after: string | null = null;
+  do {
+    const data: Repositories = await query<Repositories>(key, post, REPOSITORIES, { after });
+    const { nodes, pageInfo } = data.viewer.repositories;
+    repositories.push(...nodes);
+    after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+  } while (after);
+
+  const done = new Map<string, number>();
+  let pending = repositories.map(({ id, closed }) => ({ id, closed }));
+  while (pending.length) {
+    const next: { id: string; cursor: string }[] = [];
+    for (const { id, closed } of pending) {
+      const completed = closed.nodes.filter(({ stateReason }) => stateReason !== 'NOT_PLANNED').length;
+      done.set(id, (done.get(id) ?? 0) + completed);
+      if (closed.pageInfo.hasNextPage && closed.pageInfo.endCursor)
+        next.push({ id, cursor: closed.pageInfo.endCursor });
+    }
+    pending = [];
+    for (let start = 0; start < next.length; start += 50) {
+      const batch = next.slice(start, start + 50);
+      const variables = Object.fromEntries(
+        batch.flatMap(({ id, cursor }, i) => [
+          [`id${i}`, id],
+          [`after${i}`, cursor],
+        ]),
+      );
+      const data = await query<Record<string, { closed: Closed }>>(key, post, moreClosed(batch.length), variables);
+      pending.push(...batch.map(({ id }, i) => ({ id, closed: (data[`r${i}`] as { closed: Closed }).closed })));
+    }
+  }
+
+  return repositories.map(({ id, name, url, left, blocked, inProgress }) => {
+    let state = left.totalCount ? 'To do' : 'Done';
+    if (inProgress.nodes.length) state = 'In progress';
+    if (blocked.totalCount) state = 'Blocked';
+    return { name, url, state, currentWork: inProgress.nodes, done: done.get(id) ?? 0, left: left.totalCount };
+  });
+}

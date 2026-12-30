@@ -102,3 +102,9 @@ test('counts the waits that ended in the last 30 days, with their median and lon
   expect(waitStats([...waits, wait(now - 20, now - 9)], now)).toEqual({ count: 4, median: 4, longest: 11 });
   expect(waitStats([wait(0, now - 31 * day)], now)).toEqual({ count: 0, median: 0, longest: 0 });
 });
+
+test('counts in full a wait that started before the 30 days and ended inside them', () => {
+  const day = 24 * 3_600_000;
+  const wait = { since: 60 * day, until: 75 * day, approved: true };
+  expect(waitStats([wait], 100 * day)).toEqual({ count: 1, median: 15 * day, longest: 15 * day });
+});

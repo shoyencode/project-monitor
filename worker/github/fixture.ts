@@ -35,9 +35,13 @@ export function fixtureFetch(fixture: Fixture): GitHubFetch {
     const { pathname } = new URL(url.slice(API.length), API);
     if (pathname === '/graphql') return Response.json(overview(fixture));
     if (pathname === '/user/repos') return Response.json(fixture.repositories);
-    if (/^\/repos\/.+\/pulls$/.test(pathname)) return Response.json([]);
+    // No pull request of the fixture has reviews, commits or statuses.
+    if (/^\/repos\/.+\/(pulls(\/\d+\/(reviews|commits))?|commits\/[^/]+\/statuses)$/.test(pathname))
+      return Response.json([]);
     const repository = pathname.match(/^\/repos\/(.+)\/issues$/)?.[1];
     const issues = repository ? fixture.issues[repository] : undefined;
-    return issues ? Response.json(issues) : new Response(null, { status: 404 });
+    // GitHub dates every issue. The fixture does not, and what is stored about a pull request needs a date.
+    const dated = issues?.map((issue) => ({ created_at: '2026-01-01T00:00:00Z', ...(issue as object) }));
+    return dated ? Response.json(dated) : new Response(null, { status: 404 });
   };
 }

@@ -9,15 +9,16 @@ function memory() {
   const syncs = new Map<number, RepoSync>();
   const commits = new Map<string, Commits>();
   const store: WaitStore = {
-    async saveFacts(added) {
-      for (const fact of added) {
+    async save(batch) {
+      for (const fact of batch.facts) {
         const id = `${fact.repoId} ${fact.number} ${fact.source} ${fact.githubId}`;
         if (!facts.has(id)) facts.set(id, fact);
       }
+      for (const list of batch.commits) commits.set(`${list.number} ${list.shas.at(-1)}`, list);
+      for (const sync of batch.syncs) syncs.set(sync.repoId, { ...sync });
     },
-    saveCommits: async (list) => void commits.set(`${list.number} ${list.shas.at(-1)}`, list),
     readSyncs: async () => [...syncs.values()],
-    saveSync: async (sync) => void syncs.set(sync.repoId, { ...sync }),
+    readOpen: async () => [],
   };
   const read = () => [...facts.values()];
   // The pull requests of the fake GitHub add their own 'opened' fact: most tests look at the others.
@@ -138,6 +139,6 @@ test('reads the other repositories when GitHub refuses one, then says so', async
     return Response.json(url.includes('/user/repos') ? repositories : []);
   };
   const { store, syncs } = memory();
-  await expect(syncWaits('key', get, store, NOW)).rejects.toMatchObject({ status: 403 });
+  expect(await syncWaits('key', get, store, NOW)).toMatchObject({ more: false, refused: true });
   expect([...syncs.keys()]).toEqual([1]);
 });

@@ -1,7 +1,10 @@
+import type { WaitStore } from '../data/waits';
 import { fixtureFetch } from './fixture';
 import { readOverview } from './overview';
 import { readProject } from './project';
 import { GitHubError, type GitHubFetch } from './projects';
+import { waitingSince } from './wait-rule';
+import { syncWaits } from './waits';
 
 /**
  * GITHUB_TOKEN is a secret set by hand online: it can be missing. GITHUB_FIXTURE, only set in dev mode, is the
@@ -39,5 +42,24 @@ export function answerProject(name: string, github: GitHubBindings) {
   return answer(github, async (key, get) => {
     const project = await readProject(name, key, get);
     return project ? Response.json(project) : failure('The GitHub key cannot read a project with this name.', 404);
+  });
+}
+
+/** POST /api/waits/sync: reads what is new, then lists what waits for approval. Only call it for a session. */
+export function answerWaits(github: GitHubBindings, store: WaitStore) {
+  return answer(github, async (key, get) => {
+    const { more, refused, repositories } = await syncWaits(key, get, store);
+    // Names are not stored: a repository the key no longer reads is not shown.
+    const listed = new Map(repositories.map((repository) => [repository.id, repository]));
+    const waits = (await store.readOpen())
+      .flatMap((pull) => {
+        const repository = listed.get(pull.repoId);
+        const since = waitingSince(pull);
+        if (!repository || since === null) return [];
+        const url = `${repository.html_url}/pull/${pull.number}`;
+        return [{ repository: repository.name, number: pull.number, url, since: new Date(since).toISOString() }];
+      })
+      .sort((a, b) => a.since.localeCompare(b.since));
+    return Response.json({ waits, more, refused });
   });
 }

@@ -1,9 +1,9 @@
 /**
  * Reads what GitHub says about pull requests waiting for approval and stores it before GitHub deletes it.
- * It only records: when a wait starts or ends is not decided here.
+ * When a wait starts is not decided here (wait-rule.ts).
  * One call stays within the free Cloudflare plan and says whether to call again.
  */
-import type { Fact, RepoSync, WaitStore } from '../data/waits';
+import type { Commits, Fact, RepoSync, WaitStore } from '../data/waits';
 import { API, GitHubError, type GitHubFetch } from './projects';
 
 /** The free plan allows 50 outgoing requests for one incoming request. */
@@ -15,7 +15,16 @@ const OVERLAP = 5 * 60_000;
 /** The first reading goes back as far as GitHub keeps commit statuses by default. */
 const FIRST_READING = 90 * 24 * 3_600_000;
 
-type Repository = { id: number; full_name: string; has_issues?: boolean; owner: { login: string } };
+export type Repository = {
+  id: number;
+  name: string;
+  full_name: string;
+  html_url: string;
+  has_issues?: boolean;
+  owner: { login: string };
+};
+/** What one call has read, saved at its end. */
+type Batch = { facts: Fact[]; commits: Commits[]; syncs: RepoSync[] };
 type Change = {
   number: number;
   created_at: string;
@@ -89,15 +98,8 @@ function statusKind({ state, description }: Status): Fact['kind'] {
   return description?.startsWith('Waiting for the approval') ? 'waiting' : 'checking';
 }
 
-/** Stores one pull request, with the statuses from the commit `sync.nextCommit` on, moving that mark as it goes. */
-async function readPull(
-  repository: Repository,
-  pull: Change,
-  sync: RepoSync,
-  now: number,
-  read: Read,
-  store: WaitStore,
-) {
+/** Reads one pull request, with the statuses from the commit `sync.nextCommit` on, moving that mark as it goes. */
+async function readPull(repository: Repository, pull: Change, sync: RepoSync, now: number, read: Read, batch: Batch) {
   const base = `/repos/${repository.full_name}`;
   const fact = { repoId: repository.id, number: pull.number };
   const event = (kind: Fact['kind'], time: string): Fact => {
@@ -106,10 +108,10 @@ async function readPull(
   };
   const events = [event('opened', pull.created_at)];
   if (pull.closed_at) events.push(event(pull.merged_at ? 'merged' : 'closed', pull.closed_at));
-  await store.saveFacts(events);
+  batch.facts.push(...events);
   const reviews = await read<Review>(`${base}/pulls/${pull.number}/reviews?per_page=100`);
-  await store.saveFacts(
-    reviews.flatMap(({ id, state, commit_id, submitted_at, user }) => {
+  batch.facts.push(
+    ...reviews.flatMap<Fact>(({ id, state, commit_id, submitted_at, user }) => {
       const verdict = state === 'APPROVED' || state === 'CHANGES_REQUESTED';
       if (!verdict || !submitted_at || user?.login !== repository.owner.login) return [];
       const kind = state === 'APPROVED' ? 'approved' : 'changes_requested';
@@ -117,14 +119,15 @@ async function readPull(
     }),
   );
   const commits = await read<{ sha: string }>(`${base}/pulls/${pull.number}/commits?per_page=100`);
-  await store.saveCommits({ ...fact, shas: commits.map(({ sha }) => sha), seenAt: now });
+  const shas = commits.map(({ sha }) => sha);
+  if (shas.length) batch.commits.push({ ...fact, shas, seenAt: now, closed: !!pull.closed_at });
   for (const { sha } of commits.slice(sync.nextCommit)) {
     const statuses = await read<Status>(`${base}/commits/${sha}/statuses?per_page=100`);
-    await store.saveFacts(
-      statuses
+    batch.facts.push(
+      ...statuses
         // Anyone who can push may post a status: only those of the gate's workflow count.
         .filter(({ context, creator }) => context === 'gate' && creator?.login === 'github-actions[bot]')
-        .map((status) => {
+        .map((status): Fact => {
           const at = Date.parse(status.created_at);
           return { ...fact, source: 'status', githubId: status.id, sha, kind: statusKind(status), at };
         }),
@@ -133,14 +136,20 @@ async function readPull(
   }
 }
 
-/** Reads the repositories that are due, the longest unread first. `more` asks for another call. */
+/**
+ * Reads the repositories that are due, the longest unread first. `more` asks for another call, `refused` says
+ * that GitHub did not let some repository be read.
+ */
 export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore, now = Date.now()) {
   const read = reader(key, get);
   const syncs = new Map((await store.readSyncs()).map((sync) => [sync.repoId, sync]));
+  const batch: Batch = { facts: [], commits: [], syncs: [] };
+  let repositories: Repository[] = [];
   let sync: RepoSync | undefined;
-  let refused: GitHubError | undefined;
+  let more = false;
+  let refused = false;
   try {
-    const repositories = await read<Repository>('/user/repos?affiliation=owner&per_page=100');
+    repositories = await read<Repository>('/user/repos?affiliation=owner&per_page=100');
     const last = ({ id }: Repository) => syncs.get(id)?.completedAt ?? 0;
     const due = repositories
       .filter((repository) => syncs.get(repository.id)?.startedAt || now - last(repository) >= FRESH)
@@ -156,22 +165,22 @@ export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore,
           if (pull.number < sync.nextNumber) continue;
           if (pull.number !== sync.nextNumber) sync.nextCommit = 0;
           sync.nextNumber = pull.number;
-          await readPull(repository, pull, sync, now, read, store);
+          await readPull(repository, pull, sync, now, read, batch);
         }
-        await store.saveSync({ ...sync, completedAt: startedAt, startedAt: null, nextNumber: 0, nextCommit: 0 });
+        batch.syncs.push({ ...sync, completedAt: startedAt, startedAt: null, nextNumber: 0, nextCommit: 0 });
         sync = undefined;
       } catch (error) {
         // One repository that GitHub refuses must not keep the others from being read. 401 refuses the key.
         if (!(error instanceof GitHubError) || error.status === 401) throw error;
-        refused = error;
+        refused = true;
         sync = undefined;
       }
     }
   } catch (error) {
     if (!(error instanceof OutOfRequests)) throw error;
-    if (sync) await store.saveSync(sync);
-    return { more: true };
+    if (sync) batch.syncs.push(sync);
+    more = true;
   }
-  if (refused) throw refused;
-  return { more: false };
+  await store.save(batch);
+  return { more, refused, repositories };
 }

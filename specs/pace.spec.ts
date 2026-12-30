@@ -7,10 +7,10 @@ import { checkAccessibility, expect, test } from './support';
  * its closed issues with "closed_days_ago": the fake GitHub answers the matching `closed_at`.
  * Counts go from the oldest week to the newest.
  */
-const ALPHA = [0, 0, 0, 0, 0, 0, 1, 1]; // #4 ten days ago, #3 three days ago; #6 is not planned.
-const BETA = [0, 0, 0, 0, 0, 0, 0, 0]; // #3 is older than 8 weeks; #5 is a merged pull request.
+const ALPHA = [0, 0, 0, 0, 0, 0, 0, 1]; // #3 three days ago; #6 is not planned; #4 is older than 8 weeks.
+const BETA = [0, 0, 0, 0, 0, 0, 0, 0]; // #3 is a duplicate, not completed; #5 is a merged pull request.
 const GAMMA = [0, 0, 0, 1, 0, 0, 0, 0]; // #1 thirty-one days ago.
-const TOTAL = [0, 0, 0, 1, 0, 0, 1, 1];
+const TOTAL = [0, 0, 0, 1, 0, 0, 0, 1];
 
 /** What each week says, to the eye (the count) and to a screen reader (the whole text). */
 const weeks = (counts: number[]) =>

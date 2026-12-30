@@ -11,8 +11,8 @@ export function NoProjects() {
     <div className="card notice">
       <h2>No projects yet</h2>
       <p className="muted">
-        No repository that the GitHub key can read has the topic “agent-team” without being archived. Only those are
-        followed projects.
+        The GitHub key reads no followed project (topic “agent-team”, not archived) and not the “projects-management”
+        repository.
       </p>
     </div>
   );

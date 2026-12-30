@@ -146,3 +146,36 @@ test('waits stored for a project that is no longer followed are not listed, and 
     globalThis.fetch = realFetch;
   }
 });
+
+test('the tool stays listed with its waiting pull request, another repository without the topic does not', async () => {
+  const { db } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  const [one] = fixture().repositories;
+  const names = ['projects-management', 'delta'];
+  const data = {
+    key: 'key',
+    repositories: names.map((name, id) => ({ ...one, id, name, full_name: `owner/${name}`, topics: [] })),
+    issues: Object.fromEntries(names.map((name) => [`owner/${name}`, fixture().issues['owner/one'].slice(0, 1)])),
+  };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
+    if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
+    if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
+    return fixtureFetch(data)(url, init);
+  }) as typeof fetch;
+  const ask = async (path: string, method: string) => {
+    const headers = { origin: 'https://example.test', cookie: '__Host-session=token' };
+    const request = new Request(`https://example.test${path}`, { method, headers });
+    const env = { GITHUB_TOKEN: 'key' };
+    return (await respond(request, store, undefined, env, waitStore(db))).json();
+  };
+  try {
+    const { projects } = (await ask('/api/projects', 'GET')) as { projects: { name: string }[] };
+    expect(projects.map(({ name }) => name)).toEqual(['projects-management']);
+    const { waits } = (await ask('/api/waits/sync', 'POST')) as { waits: { repository: string }[] };
+    expect(waits.map(({ repository }) => repository)).toEqual(['projects-management']);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

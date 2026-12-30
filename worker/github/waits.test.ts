@@ -157,8 +157,13 @@ test('reads the other repositories when GitHub refuses one, then says so', async
 
 test('counts a new wait when the branch is pushed back to an earlier commit', () => {
   const facts = [fact(1, 'waiting'), fact(2, 'checking', 'b'), fact(3, 'checking'), fact(4, 'waiting')];
-  expect(waits(facts, 'a')).toEqual([
+  expect(waits(facts, ['a'])).toEqual([
     { start: 1, end: 2, by: 'new-commit' },
     { start: 4, end: null, by: null },
   ]);
+});
+
+test('keeps waiting when the gate speaks of a commit below the head, shared with another pull request', () => {
+  const facts = [fact(1, 'checking', 'b'), fact(2, 'waiting', 'b'), fact(3, 'checking'), fact(4, 'success')];
+  expect(waits(facts, ['a', 'b'])).toEqual([{ start: 2, end: null, by: null }]);
 });

@@ -3,8 +3,9 @@ import type { Fact } from '../data/waits';
 
 export type Wait = { start: number; end: number | null; by: 'approved' | 'sent-back' | 'new-commit' | 'closed' | null };
 
-/** `facts` are those of one pull request, in any order; `current` is its head commit now, if it is open. */
-export function waits(facts: Fact[], current?: string): Wait[] {
+/** `facts` are those of one pull request, in any order; `commits` are its commits now, as GitHub lists them, the head last. */
+export function waits(facts: Fact[], commits: string[] = []): Wait[] {
+  const current = commits.at(-1);
   const found: Wait[] = [];
   let open: { start: number; sha: string | null } | undefined;
   const close = (end: number, by: Wait['by']) => {
@@ -19,6 +20,9 @@ export function waits(facts: Fact[], current?: string): Wait[] {
       // A branch can be pushed back to an earlier commit, which is then the head again.
       if (older.has(sha) && sha !== current) continue;
       older.delete(sha);
+      // A commit below the head cannot be a newer one: the gate then speaks of another pull request that holds it.
+      const place = commits.indexOf(sha as string);
+      if (place >= 0 && place < commits.indexOf(head as string)) continue;
       if (head !== undefined && sha !== head) {
         older.add(head);
         close(at, 'new-commit');

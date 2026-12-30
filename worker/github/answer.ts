@@ -1,5 +1,6 @@
 import type { WaitStore } from '../data/waits';
 import { fixtureFetch } from './fixture';
+import { readHistory } from './history';
 import { readOverview } from './overview';
 import { readProject } from './project';
 import { GitHubError, type GitHubFetch } from './projects';
@@ -45,6 +46,11 @@ export function answerProject(name: string, github: GitHubBindings) {
     if (project) return Response.json(project);
     return failure('This repository is not followed: it is archived, or lacks the topic “agent-team”.', 404);
   });
+}
+
+/** GET /api/history. Only call it for a signed-in session. */
+export function answerHistory(github: GitHubBindings) {
+  return answer(github, async (key, get) => Response.json(await readHistory(key, get)));
 }
 
 /** POST /api/waits/sync: reads what is new, then lists what waits for approval. Only call it for a session. */

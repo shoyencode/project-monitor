@@ -1,7 +1,7 @@
 import { handleAuth, isSignedIn } from './auth/routes';
 import type { AuthStore } from './data/auth';
 import type { WaitStore } from './data/waits';
-import { answerProject, answerProjects, answerWaits, type GitHubBindings } from './github/answer';
+import { answerHistory, answerProject, answerProjects, answerWaits, type GitHubBindings } from './github/answer';
 
 /**
  * Entry point of the API. Everything under /api/ comes here; the rest is served as static files.
@@ -19,6 +19,7 @@ export async function respond(
   if (pathname.startsWith('/api/auth/')) return handleAuth(request, store, setupCode);
   if (!(await isSignedIn(request, store))) return Response.json({ error: 'Sign in first' }, { status: 401 });
   if (pathname === '/api/projects' && request.method === 'GET') return answerProjects(github);
+  if (pathname === '/api/history' && request.method === 'GET') return answerHistory(github);
   const name = pathname.match(/^\/api\/projects\/([\w.-]+)$/)?.[1];
   if (name && request.method === 'GET') return answerProject(name, github);
   if (waits && pathname === '/api/waits/sync' && request.method === 'POST') {

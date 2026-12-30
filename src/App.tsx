@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Dashboard } from './Dashboard';
+import { History } from './History';
 import { Project } from './Project';
 import { post } from './passkey';
 import { openedProject } from './projects';
 import { SignIn } from './SignIn';
+
+/** No repository has a slash in its name, so this address cannot be that of a project. */
+const HISTORY = '-/history';
 
 type State = 'loading' | 'failed' | 'signed-out' | 'signed-in';
 
@@ -55,7 +59,7 @@ export function App() {
   return (
     <main>
       <header>
-        <h1>{project || 'Projects'}</h1>
+        <h1>{project === HISTORY ? 'History' : project || 'Projects'}</h1>
         <button
           type="button"
           onClick={() =>
@@ -68,10 +72,17 @@ export function App() {
           Sign out
         </button>
       </header>
-      {project ? (
+      {project === HISTORY ? (
+        <History onSignedOut={showSignIn} />
+      ) : project ? (
         <Project key={project} name={project} onSignedOut={showSignIn} />
       ) : (
-        <Dashboard onSignedOut={showSignIn} />
+        <>
+          <p className="links">
+            <a href={`#/${HISTORY}`}>History</a>
+          </p>
+          <Dashboard onSignedOut={showSignIn} />
+        </>
       )}
     </main>
   );

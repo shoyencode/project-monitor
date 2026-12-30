@@ -7,10 +7,19 @@ export type Fixture = {
   issues: Record<string, unknown[]>;
   approvals?: Record<string, Approval[]>;
   statuses?: Record<string, unknown[]>;
+  history?: Record<string, { issues: Happened[]; pulls: Happened[] }>;
   /** More repositories and their data, none of them a followed project. */
   unfollowed?: More;
   /** The tool that runs the projects, without the factory topic. */
   tool?: More;
+};
+
+type Happened = {
+  number: number;
+  title: string;
+  created_at: string;
+  merged_at?: string;
+  events: { event: string; created_at: string; state_reason?: string | null; label?: string }[];
 };
 
 type More = Pick<Fixture, 'repositories' | 'issues' | 'approvals' | 'statuses'>;
@@ -54,6 +63,50 @@ function overview({ repositories, issues }: Fixture) {
   return { data: { viewer: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } };
 }
 
+const TIMELINE: Record<string, string> = {
+  closed: 'ClosedEvent',
+  reopened: 'ReopenedEvent',
+  labeled: 'LabeledEvent',
+  unlabeled: 'UnlabeledEvent',
+};
+
+/** The answer of the history's query (history.ts). The fixture fits in one page. */
+function history({ repositories, history }: Fixture) {
+  const nodes = (repositories as Repository[]).map(({ name, full_name, html_url, topics, archived }) => {
+    const list = (items: Happened[] = [], path: string) => ({
+      pageInfo: { hasNextPage: false, endCursor: null },
+      nodes: items
+        .map(({ number, title, created_at, merged_at, events }) => ({
+          number,
+          title,
+          url: `${html_url}/${path}/${number}`,
+          createdAt: created_at,
+          updatedAt: [created_at, ...events.map((each) => each.created_at)].sort().at(-1) as string,
+          mergedAt: merged_at ?? null,
+          timelineItems: {
+            nodes: events.map(({ event, created_at, state_reason, label }) => ({
+              __typename: TIMELINE[event],
+              createdAt: created_at,
+              stateReason: state_reason?.toUpperCase() ?? null,
+              label: label ? { name: label } : undefined,
+            })),
+          },
+        }))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    });
+    const own = history?.[full_name];
+    return {
+      id: full_name,
+      name,
+      isArchived: !!archived,
+      repositoryTopics: { nodes: (topics ?? []).map((name) => ({ topic: { name } })) },
+      issues: list(own?.issues, 'issues'),
+      pullRequests: list(own?.pulls, 'pull'),
+    };
+  });
+  return { data: { viewer: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } };
+}
+
 /** Stands in for GitHub in dev mode, so that the tests need neither a real key nor the network. */
 export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHubFetch {
   const all: More[] = [followed, tool, unfollowed].filter((part) => part !== undefined);
@@ -64,10 +117,13 @@ export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHub
     approvals: Object.assign({}, ...all.map((part) => part.approvals)),
     statuses: Object.assign({}, ...all.map((part) => part.statuses)),
   };
-  return async (url, { headers }) => {
+  return async (url, { headers, body }) => {
     if (headers.authorization !== `Bearer ${fixture.key}`) return new Response(null, { status: 401 });
     const { pathname, searchParams } = new URL(url.slice(API.length), API);
-    if (pathname === '/graphql') return Response.json(overview(fixture));
+    if (pathname === '/graphql') {
+      const asked = JSON.parse(body as string).query as string;
+      return Response.json(asked.startsWith('query History') ? history(fixture) : overview(fixture));
+    }
     if (pathname === '/user/repos') return Response.json(fixture.repositories);
     const [, name, rest] = pathname.match(/^\/repos\/([^/]+\/[^/]+)\/(.+)$/) ?? [];
     const approvals = fixture.approvals?.[name as string] ?? [];

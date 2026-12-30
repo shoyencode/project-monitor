@@ -3,5 +3,11 @@
   "The dashboard keeps reading until the approval waits are complete",
   "The dashboard says when nothing waits for approval",
   "The dashboard says when approval waits could not be read and still shows the projects",
-  "Only a signed-in device can start the reading of approval waits"
+  "Only a signed-in device can start the reading of approval waits",
+  "A pull request waiting for approval is listed since the first request",
+  "A wait ends on approval of the waiting commit, when sent back, superseded or closed",
+  "An approval of another commit does not end the wait",
+  "A request made after a wait ended is a new wait",
+  "A later status on a commit below the head does not end the wait",
+  "A status posted before a pull request was opened or after it was closed does not count"
 ]

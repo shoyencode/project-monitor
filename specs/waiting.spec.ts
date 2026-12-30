@@ -78,5 +78,58 @@ test('Only a signed-in device can start the reading of approval waits', async ({
   await signIn(page);
   const answer = await sync();
   expect(answer.status).toBe(200);
-  expect(answer.body.waits).toEqual([]);
+  expect(Array.isArray(answer.body.waits)).toBe(true);
+});
+
+/**
+ * Reads the waits of the fake GitHub from the server until it has read everything, and returns since when each
+ * pull request of gamma waits. What the fixture says of each one is in "approvals" and "statuses".
+ */
+async function waitingSince(page: Page) {
+  await signIn(page);
+  return page.evaluate(async () => {
+    for (let call = 0; call < 20; call++) {
+      const response = await fetch('/api/waits/sync', { method: 'POST' });
+      if (!response.ok) break;
+      const { waits, more } = (await response.json()) as { waits: Waiting[]; more: boolean };
+      type Waiting = { repository: string; number: number; since: string };
+      if (more) continue;
+      return Object.fromEntries(waits.filter((w) => w.repository === 'gamma').map((w) => [w.number, w.since]));
+    }
+    return {} as Record<string, string>;
+  });
+}
+
+const since = (time: string) => `2026-12-29T${time}:00.000Z`;
+
+test('A pull request waiting for approval is listed since the first request', async ({ page }) => {
+  const waits = await waitingSince(page);
+  expect(waits[101]).toBe(since('10:01'));
+});
+
+test('A wait ends on approval of the waiting commit, when sent back, superseded or closed', async ({ page }) => {
+  const waits = await waitingSince(page);
+  expect(waits[101]).toBeDefined();
+  for (const ended of [102, 103, 104, 105, 106]) expect(waits[ended], `#${ended}`).toBeUndefined();
+});
+
+test('An approval of another commit does not end the wait', async ({ page }) => {
+  expect((await waitingSince(page))[107]).toBe(since('10:00'));
+});
+
+test('A request made after a wait ended is a new wait', async ({ page }) => {
+  expect((await waitingSince(page))[108]).toBe(since('10:10'));
+});
+
+test('A later status on a commit below the head does not end the wait', async ({ page }) => {
+  const waits = await waitingSince(page);
+  expect(waits[109]).toBe(since('10:00'));
+  expect(waits[110]).toBe(since('10:00'));
+});
+
+test('A status posted before a pull request was opened or after it was closed does not count', async ({ page }) => {
+  const waits = await waitingSince(page);
+  expect(waits[101]).toBeDefined();
+  expect(waits[106]).toBeUndefined();
+  expect(waits[111]).toBeUndefined();
 });

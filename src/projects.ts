@@ -57,3 +57,28 @@ export async function fetchProjects() {
 export function fetchProject(name: string) {
   return read<ProjectDetail>(`/api/projects/${encodeURIComponent(name)}`, 'items');
 }
+
+/** What GET /api/history answers: the latest events, newest first. `partial` says that some could not be read. */
+export type HistoryEvent = {
+  project: string;
+  type: 'issue' | 'pull';
+  number: number;
+  title: string;
+  url: string;
+  kind:
+    | 'opened'
+    | 'reopened'
+    | 'done'
+    | 'not_planned'
+    | 'merged'
+    | 'closed'
+    | 'blocked'
+    | 'unblocked'
+    | 'started'
+    | 'stopped';
+  at: string;
+};
+
+export function fetchHistory() {
+  return read<{ events: HistoryEvent[]; partial?: boolean }>('/api/history', 'events');
+}

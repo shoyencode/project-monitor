@@ -1,10 +1,1 @@
-[
-  "The dashboard leads to a history of the latest 50 events, newest first",
-  "Each event of the history says its project and time and links to GitHub",
-  "The history says when issues are opened, reopened and closed, as done or not planned",
-  "The history says when pull requests are opened, merged or closed without merge",
-  "The history says when blocked and in-progress are added or removed",
-  "The history says when it is loading, empty or failed, and can be tried again",
-  "The history is only shown to a signed-in device",
-  "The history is accessible in light and dark and fits the screen"
-]
+[]

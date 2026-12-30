@@ -55,7 +55,12 @@ export function moreClosed(count: number) {
   return `query MoreClosed(${variables}) {\n${fields.join('\n')}\n}`;
 }
 
-async function query<Data>(key: string, post: GitHubPost, text: string, variables: Record<string, string | null>) {
+export async function query<Data>(
+  key: string,
+  post: GitHubPost,
+  text: string,
+  variables: Record<string, string | null>,
+) {
   const response = await post(`${API}/graphql`, {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'user-agent': 'project-monitor' },

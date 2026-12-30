@@ -23,6 +23,8 @@ Mockups (Claude Design, private to the owner, invented data): https://claude.ai/
   numbers, oldest first. Above the cards, the same for all projects together.
 - Project page: "All projects", a search field with type and status filters, then one card per issue or pull request
   with its link, status and type. 50 at a time.
+- History: "All projects", then one card per event, newest first: the issue or pull request with its link, then the
+  project, what happened and when. Reached from the "History" link of the dashboard.
 - Loading shows the outline of the cards with a text. Empty and failed show one panel with a sentence; failed has
   "Try again".
 

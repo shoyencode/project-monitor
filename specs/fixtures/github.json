@@ -7,7 +7,8 @@
       "name": "alpha",
       "full_name": "owner/alpha",
       "private": true,
-      "html_url": "https://github.com/owner/alpha"
+      "html_url": "https://github.com/owner/alpha",
+      "topics": ["agent-team"]
     },
     {
       "id": 2,
@@ -15,7 +16,8 @@
       "name": "beta",
       "full_name": "owner/beta",
       "private": true,
-      "html_url": "https://github.com/owner/beta"
+      "html_url": "https://github.com/owner/beta",
+      "topics": ["agent-team"]
     },
     {
       "id": 3,
@@ -23,9 +25,134 @@
       "name": "gamma",
       "full_name": "owner/gamma",
       "private": false,
-      "html_url": "https://github.com/owner/gamma"
+      "html_url": "https://github.com/owner/gamma",
+      "topics": ["agent-team"]
     }
   ],
+  "unfollowed": {
+    "repositories": [
+      {
+        "id": 4,
+        "owner": {
+          "login": "owner"
+        },
+        "name": "delta",
+        "full_name": "owner/delta",
+        "private": true,
+        "html_url": "https://github.com/owner/delta",
+        "topics": ["website"],
+        "archived": false
+      },
+      {
+        "id": 5,
+        "owner": {
+          "login": "owner"
+        },
+        "name": "epsilon",
+        "full_name": "owner/epsilon",
+        "private": true,
+        "html_url": "https://github.com/owner/epsilon",
+        "topics": ["agent-team"],
+        "archived": true
+      }
+    ],
+    "issues": {
+      "owner/delta": [
+        {
+          "number": 1,
+          "title": "Open work of delta",
+          "state": "open",
+          "labels": [
+            {
+              "name": "in-progress"
+            }
+          ],
+          "html_url": "https://github.com/owner/delta/issues/1"
+        },
+        {
+          "number": 2,
+          "title": "Finished work of delta",
+          "state": "closed",
+          "closed_days_ago": 3,
+          "state_reason": "completed",
+          "labels": [],
+          "html_url": "https://github.com/owner/delta/issues/2"
+        }
+      ],
+      "owner/epsilon": [
+        {
+          "number": 1,
+          "title": "Open work of epsilon",
+          "state": "open",
+          "labels": [
+            {
+              "name": "in-progress"
+            }
+          ],
+          "html_url": "https://github.com/owner/epsilon/issues/1"
+        },
+        {
+          "number": 2,
+          "title": "Finished work of epsilon",
+          "state": "closed",
+          "closed_days_ago": 3,
+          "state_reason": "completed",
+          "labels": [],
+          "html_url": "https://github.com/owner/epsilon/issues/2"
+        }
+      ]
+    },
+    "approvals": {
+      "owner/delta": [
+        {
+          "number": 201,
+          "created_at": "2026-12-29T09:00:00Z",
+          "updated_at": "2026-12-29T11:00:00Z",
+          "closed_at": null,
+          "merged_at": null,
+          "commits": ["a201"],
+          "reviews": []
+        }
+      ],
+      "owner/epsilon": [
+        {
+          "number": 301,
+          "created_at": "2026-12-29T09:00:00Z",
+          "updated_at": "2026-12-29T11:00:00Z",
+          "closed_at": null,
+          "merged_at": null,
+          "commits": ["a301"],
+          "reviews": []
+        }
+      ]
+    },
+    "statuses": {
+      "a201": [
+        {
+          "id": 2001,
+          "context": "gate",
+          "state": "pending",
+          "description": "Waiting for the approval",
+          "created_at": "2026-12-29T10:00:00Z",
+          "creator": {
+            "login": "github-actions[bot]"
+          }
+        }
+      ],
+      "a301": [
+        {
+          "id": 3001,
+          "context": "gate",
+          "state": "pending",
+          "description": "Waiting for the approval",
+          "created_at": "2026-12-29T10:00:00Z",
+          "creator": {
+            "login": "github-actions[bot]"
+          }
+        }
+      ]
+    }
+  },
   "issues": {
     "owner/alpha": [
       {

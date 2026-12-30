@@ -1,1 +1,6 @@
-[]
+[
+  "A repository that the factory did not create is left out",
+  "A closed project is left out",
+  "The pace of all projects counts followed projects only",
+  "Approval waits are listed for followed projects only"
+]

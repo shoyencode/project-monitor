@@ -204,3 +204,34 @@ test('a failure to read the tool is said, and the other waits are still listed',
     globalThis.fetch = realFetch;
   }
 });
+
+test('a pull request of the tool that both readings find is listed once, with the time of the gate', async () => {
+  const { db } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  const data = fixture();
+  data.issues['owner/one'].length = 1;
+  const [repository] = data.repositories;
+  Object.assign(repository as object, { name: 'projects-management', topics: [] });
+  const found = { number: 1, autoMerge: '2026-12-29T21:00:00Z', head: 'head', committed: '2026-12-29T19:00:00Z' };
+  const fake = fixtureFetch({ ...data, pulls: { 'owner/one': [found] } });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
+    if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
+    if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
+    return fake(url, init);
+  }) as typeof fetch;
+  try {
+    const request = new Request('https://example.test/api/waits/sync', {
+      method: 'POST',
+      headers: { origin: 'https://example.test', cookie: '__Host-session=token' },
+    });
+    const response = await respond(request, store, undefined, { GITHUB_TOKEN: 'key' }, waitStore(db));
+    const { waits } = (await response.json()) as { waits: object[] };
+    expect(waits).toHaveLength(1);
+    expect(waits[0]).toMatchObject({ number: 1, since: '2026-12-29T20:00:00.000Z' });
+    expect(waits[0]).not.toHaveProperty('unchecked');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

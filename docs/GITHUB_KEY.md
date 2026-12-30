@@ -3,7 +3,7 @@
 **Not yet.** Do this only once issue #9 (sign-in fixes) is merged and you are asked to. Until then, nothing
 private should be reachable through the application.
 
-The key is a GitHub *fine-grained personal access token*. It can read issues and nothing else.
+The key is a GitHub *fine-grained personal access token*. It can read issues, pull requests and commit statuses, and nothing else.
 
 ## 1. Create the key on GitHub
 
@@ -16,8 +16,16 @@ The key is a GitHub *fine-grained personal access token*. It can read issues and
 6. **Resource owner**: your own account.
 7. **Repository access**: **Only select repositories**, then pick your project repositories. Add new projects here
    later.
-8. **Permissions** → repository permissions: add **Issues** with **Read-only**. GitHub adds **Metadata: Read-only**
-   by itself. Add nothing else, and no account permission.
+8. **Permissions** → repository permissions: add **Issues**, **Pull requests** and
+   **Commit statuses**, each with **Read-only**. GitHub adds **Metadata: Read-only** by itself. Add nothing else, and no account permission.
+
+   The pages of the projects list pull requests. GitHub's documentation does not say whether the list of issues of a
+   private repository includes them without the second permission, so the application asks for it. Without it, a
+   project page says that pull requests may be missing.
+
+   Commit statuses are not read yet. They are asked for now so that the key is only created once: in the history of
+   changes, still to come, the time spent waiting for your approval only shows
+   in the status of the gate.
 9. Click **Generate token** and copy it. GitHub shows it only once.
 
 Any such key can also read your *public* repositories, so those are listed too, even when you did not pick them.

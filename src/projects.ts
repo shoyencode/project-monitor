@@ -10,17 +10,48 @@ export type Project = {
 
 const UNREACHABLE = 'Check your connection, then try again.';
 
-/** Fails with a sentence for the reader. */
-export async function fetchProjects(): Promise<Project[] | 'signed-out'> {
-  let response: Response;
-  let answer: { projects?: Project[]; error?: string };
+export type Item = {
+  number: number;
+  title: string;
+  url: string;
+  type: 'issue' | 'pull';
+  status: 'To do' | 'In progress' | 'Blocked' | 'Done' | 'Not planned' | 'Draft' | 'Open' | 'Merged' | 'Closed';
+};
+
+/** What GET /api/projects/:name answers. */
+export type ProjectDetail = { name: string; url: string; items: Item[]; more?: boolean; pullsHidden?: boolean };
+
+/** The name of the project whose page is open, from an address such as /#/alpha. */
+export function openedProject(hash: string) {
+  const name = hash.replace(/^#\/?/, '');
   try {
-    response = await fetch('/api/projects');
+    return decodeURIComponent(name);
+  } catch {
+    // Such as /#/100%: the project page then says that there is no such project.
+    return name;
+  }
+}
+
+/** Fails with a sentence for the reader. */
+async function read<Answer>(address: string, field: keyof Answer): Promise<Answer | 'signed-out'> {
+  let response: Response;
+  let answer: Answer & { error?: string };
+  try {
+    response = await fetch(address);
     if (response.status === 401) return 'signed-out';
     answer = await response.json();
   } catch {
     throw new Error(UNREACHABLE);
   }
-  if (!response.ok || !answer.projects) throw new Error(answer.error ?? UNREACHABLE);
-  return answer.projects;
+  if (!response.ok || !answer[field]) throw new Error(answer.error ?? UNREACHABLE);
+  return answer;
+}
+
+export async function fetchProjects() {
+  const answer = await read<{ projects: Project[] }>('/api/projects', 'projects');
+  return answer === 'signed-out' ? answer : answer.projects;
+}
+
+export function fetchProject(name: string) {
+  return read<ProjectDetail>(`/api/projects/${encodeURIComponent(name)}`, 'items');
 }

@@ -20,6 +20,8 @@ Mockups (Claude Design, private to the owner, invented data): https://claude.ai/
   the setup code.
 - Dashboard: the "Projects" heading and "Sign out", then the cards. A card holds the name, the state, the current work,
   a progress bar and the counts of issues done and left.
+- Project page: "All projects", a search field with type and status filters, then one card per issue or pull request
+  with its link, status and type. 50 at a time.
 - Loading shows the outline of the cards with a text. Empty and failed show one panel with a sentence; failed has
   "Try again".
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchProjects } from './projects';
+import { fetchProjects, openedProject } from './projects';
 
 function serverAnswers(response: Response) {
   vi.stubGlobal('fetch', async () => response);
@@ -27,5 +27,13 @@ describe('fetchProjects', () => {
   it('asks to check the connection when the answer cannot be read', async () => {
     serverAnswers(new Response('<html>', { status: 502 }));
     await expect(fetchProjects()).rejects.toThrow('Check your connection, then try again.');
+  });
+});
+
+describe('openedProject', () => {
+  it('reads the name in the address, even a malformed one', () => {
+    expect(openedProject('#/a%2Db')).toBe('a-b');
+    expect(openedProject('#/100%')).toBe('100%');
+    expect(openedProject('')).toBe('');
   });
 });

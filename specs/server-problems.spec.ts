@@ -47,8 +47,7 @@ test('A server failure while setting up a device says that the server had a prob
   await page.goto('/');
   await registerDevice(page, 'wrong-code');
   // What the server writes is still shown as it is.
-  await expect(alert(page)).toBeVisible();
-  await expect(alert(page)).not.toHaveText(PROBLEM);
+  await expect(alert(page)).toHaveText('That setup code is wrong.');
   const create = page.getByRole('button', { name: 'Create a passkey' });
   await page.getByLabel('Setup code').fill('local-setup-code');
   for (const [address, failure] of [

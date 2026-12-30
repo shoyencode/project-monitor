@@ -46,6 +46,7 @@
         "number": 3,
         "title": "Set up the project",
         "state": "closed",
+        "closed_days_ago": 3,
         "state_reason": "completed",
         "labels": [],
         "html_url": "https://github.com/owner/alpha/issues/3"
@@ -54,6 +55,7 @@
         "number": 4,
         "title": "Write the tests",
         "state": "closed",
+        "closed_days_ago": 10,
         "state_reason": "completed",
         "labels": [],
         "html_url": "https://github.com/owner/alpha/issues/4"
@@ -70,6 +72,7 @@
         "number": 6,
         "title": "Dropped idea",
         "state": "closed",
+        "closed_days_ago": 3,
         "state_reason": "not_planned",
         "labels": [],
         "html_url": "https://github.com/owner/alpha/issues/6"
@@ -94,6 +97,7 @@
         "number": 3,
         "title": "First step",
         "state": "closed",
+        "closed_days_ago": 100,
         "state_reason": "completed",
         "labels": [],
         "html_url": "https://github.com/owner/beta/issues/3"
@@ -111,6 +115,7 @@
         "number": 5,
         "title": "Accepted change",
         "state": "closed",
+        "closed_days_ago": 3,
         "labels": [],
         "html_url": "https://github.com/owner/beta/pull/5",
         "pull_request": { "merged_at": "2026-01-01T00:00:00Z" }
@@ -129,6 +134,7 @@
         "number": 1,
         "title": "Everything",
         "state": "closed",
+        "closed_days_ago": 31,
         "state_reason": "completed",
         "labels": [],
         "html_url": "https://github.com/owner/gamma/issues/1"

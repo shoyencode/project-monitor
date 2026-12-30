@@ -71,9 +71,8 @@ export function answerWaits(github: GitHubBindings, store: WaitStore) {
     // A pull request of the tool with a status of the gate is listed once, with the time the gate gives.
     const listedUrls = new Set(gated.map(({ url }) => url));
     // Oldest first, those without a time last.
-    const waits = [...gated, ...tool.waits.filter(({ url }) => !listedUrls.has(url))].sort((a, b) =>
-      (a.since ?? '~').localeCompare(b.since ?? '~'),
-    );
+    const at = ({ since }: { since: string | null }) => (since ? Date.parse(since) : Number.MAX_SAFE_INTEGER);
+    const waits = [...gated, ...tool.waits.filter(({ url }) => !listedUrls.has(url))].sort((a, b) => at(a) - at(b));
     return Response.json({ waits, more, refused, toolUnread: tool.unread });
   });
 }

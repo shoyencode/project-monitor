@@ -235,3 +235,35 @@ test('a pull request of the tool that both readings find is listed once, with th
     globalThis.fetch = realFetch;
   }
 });
+
+test('waits are listed oldest first, those without a start time last', async () => {
+  const { db } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  const data = fixture();
+  Object.assign(data.repositories[0] as object, { name: 'projects-management', topics: [] });
+  const pull = (number: number, enabled: string, committed: string) => ({
+    number,
+    autoMerge: `2026-12-29T${enabled}:00Z`,
+    head: `head${number}`,
+    committed: `2026-12-29T${committed}:00Z`,
+  });
+  const pulls = [pull(1, '12:00', '12:30'), pull(2, '14:00', '11:00'), pull(3, '13:00', '11:00')];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = fixtureFetch({
+    ...data,
+    issues: { 'owner/one': [] },
+    pulls: { 'owner/one': pulls },
+  }) as typeof fetch;
+  try {
+    const request = new Request('https://example.test/api/waits/sync', {
+      method: 'POST',
+      headers: { origin: 'https://example.test', cookie: '__Host-session=token' },
+    });
+    const response = await respond(request, store, undefined, { GITHUB_TOKEN: 'key' }, waitStore(db));
+    const { waits } = (await response.json()) as { waits: { number: number }[] };
+    expect(waits.map(({ number }) => number)).toEqual([3, 2, 1]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

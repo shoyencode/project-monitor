@@ -11,10 +11,5 @@
   "A server failure while signing in says that the server had a problem",
   "A server failure while setting up a device says that the server had a problem",
   "A page the server failed to give says that the server had a problem",
-  "Approval waits the server failed to give say that the server had a problem",
-  "The window title names the page",
-  "A change of page puts the keyboard focus on the heading of the new page",
-  "Signing in and signing out put the focus on the heading",
-  "Opening or reloading the application does not move the focus",
-  "A server failure on the session or on signing out says that the server had a problem"
+  "Approval waits the server failed to give say that the server had a problem"
 ]

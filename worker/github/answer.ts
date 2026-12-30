@@ -50,8 +50,13 @@ export function answerProject(name: string, github: GitHubBindings) {
 }
 
 /** GET /api/history. Only call it for a signed-in session. */
-export function answerHistory(github: GitHubBindings) {
-  return answer(github, async (key, get) => Response.json(await readHistory(key, get)));
+export function answerHistory(github: GitHubBindings, store?: WaitStore) {
+  return answer(github, async (key, get) => {
+    // The fixture fixes the date the statistics count back from, so that the tests do not change with time.
+    const fixed = github.GITHUB_FIXTURE ? Date.parse(JSON.parse(github.GITHUB_FIXTURE).waited?.now ?? '') : NaN;
+    const stored = store && ((since: number) => store.readSince(since));
+    return Response.json(await readHistory(key, get, stored, fixed || Date.now()));
+  });
 }
 
 /** POST /api/waits/sync: reads what is new, then lists what waits for approval. Only call it for a session. */

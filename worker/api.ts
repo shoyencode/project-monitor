@@ -19,7 +19,7 @@ export async function respond(
   if (pathname.startsWith('/api/auth/')) return handleAuth(request, store, setupCode);
   if (!(await isSignedIn(request, store))) return Response.json({ error: 'Sign in first' }, { status: 401 });
   if (pathname === '/api/projects' && request.method === 'GET') return answerProjects(github);
-  if (pathname === '/api/history' && request.method === 'GET') return answerHistory(github);
+  if (pathname === '/api/history' && request.method === 'GET') return answerHistory(github, waits);
   const name = pathname.match(/^\/api\/projects\/([\w.-]+)$/)?.[1];
   if (name && request.method === 'GET') return answerProject(name, github);
   if (waits && pathname === '/api/waits/sync' && request.method === 'POST') {

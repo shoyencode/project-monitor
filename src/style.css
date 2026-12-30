@@ -436,3 +436,16 @@ h2 {
   display: block;
   margin: 0 auto;
 }
+
+.waits dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.waits dd {
+  margin: 0;
+  font-size: var(--text-large);
+  font-weight: 600;
+}

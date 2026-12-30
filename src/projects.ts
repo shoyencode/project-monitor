@@ -75,10 +75,15 @@ export type HistoryEvent = {
     | 'blocked'
     | 'unblocked'
     | 'started'
-    | 'stopped';
+    | 'stopped'
+    | 'approval_asked'
+    | 'approval_given';
   at: string;
 };
 
+/** How long the waits that ended in the last 30 days were, in milliseconds. */
+export type WaitStats = { count: number; median: number; longest: number };
+type History = { events: HistoryEvent[]; partial?: boolean; waits?: WaitStats };
 export function fetchHistory() {
-  return read<{ events: HistoryEvent[]; partial?: boolean }>('/api/history', 'events');
+  return read<History>('/api/history', 'events');
 }

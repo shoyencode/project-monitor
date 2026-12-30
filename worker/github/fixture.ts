@@ -14,6 +14,8 @@ export type Fixture = {
   tool?: More & { pulls?: Record<string, ToolPull[]> };
   /** Open and closed pull requests by repository, for the rule of the tool. */
   pulls?: Record<string, ToolPull[]>;
+  /** For the waits that are over. Its history items replace those with the same number, or add to them. */
+  waited?: Pick<Fixture, 'approvals' | 'statuses' | 'history'> & { now: string };
 };
 
 /** A pull request as the rule of the tool sees it. What is left out is that of one that waits. */
@@ -85,8 +87,13 @@ const TIMELINE: Record<string, string> = {
 };
 
 /** The answer of the history's query (history.ts). The fixture fits in one page. */
-function history({ repositories, history }: Fixture) {
-  const nodes = (repositories as Repository[]).map(({ name, full_name, html_url, topics, archived }) => {
+function history({ repositories, history, waited }: Fixture) {
+  type Listed = Repository & { id: number };
+  const nodes = (repositories as Listed[]).map(({ id, name, full_name, html_url, topics, archived }) => {
+    const merge = (list: 'issues' | 'pulls') => {
+      const items = [...(history?.[full_name]?.[list] ?? []), ...(waited?.history?.[full_name]?.[list] ?? [])];
+      return [...new Map(items.map((item) => [item.number, item])).values()];
+    };
     const list = (items: Happened[] = [], path: string) => ({
       pageInfo: { hasNextPage: false, endCursor: null },
       nodes: items
@@ -108,14 +115,14 @@ function history({ repositories, history }: Fixture) {
         }))
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     });
-    const own = history?.[full_name];
     return {
       id: full_name,
+      databaseId: id,
       name,
       isArchived: !!archived,
       repositoryTopics: { nodes: (topics ?? []).map((name) => ({ topic: { name } })) },
-      issues: list(own?.issues, 'issues'),
-      pullRequests: list(own?.pulls, 'pull'),
+      issues: list(merge('issues'), 'issues'),
+      pullRequests: list(merge('pulls'), 'pull'),
     };
   });
   return { data: { viewer: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } };
@@ -156,15 +163,18 @@ function toolWaits({ repositories, pulls }: Fixture, asked: string) {
 
 /** Stands in for GitHub in dev mode, so that the tests need neither a real key nor the network. */
 export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHubFetch {
+  const { waited } = followed;
   const all: More[] = [followed, tool, unfollowed].filter((part) => part !== undefined);
   const fixture: Fixture = {
     ...followed,
     repositories: all.flatMap((part) => part.repositories),
     issues: Object.assign({}, ...all.map((part) => part.issues)),
     approvals: Object.assign({}, ...all.map((part) => part.approvals)),
-    statuses: Object.assign({}, ...all.map((part) => part.statuses)),
+    statuses: Object.assign({}, ...all.map((part) => part.statuses), waited?.statuses),
     pulls: { ...followed.pulls, ...tool?.pulls },
   };
+  for (const [repository, pulls] of Object.entries(waited?.approvals ?? {}))
+    fixture.approvals = { ...fixture.approvals, [repository]: [...(fixture.approvals?.[repository] ?? []), ...pulls] };
   return async (url, { headers, body }) => {
     if (headers.authorization !== `Bearer ${fixture.key}`) return new Response(null, { status: 401 });
     const { pathname, searchParams } = new URL(url.slice(API.length), API);

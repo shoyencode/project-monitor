@@ -6,6 +6,9 @@
 /migrations/ @shoyencode
 /worker/auth/ @shoyencode
 /worker/payments/ @shoyencode
+/worker/api.ts @shoyencode
+/worker/index.ts @shoyencode
+/worker/data/auth.ts @shoyencode
 /specs/support.ts @shoyencode
 /docs/SECURITY.md @shoyencode
 /CHANGELOG.md @shoyencode

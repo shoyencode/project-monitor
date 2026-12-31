@@ -1,21 +1,19 @@
 # Creating the read-only GitHub key
 
-**Not yet.** Do this only once issue #9 (sign-in fixes) is merged and you are asked to. Until then, nothing
-private should be reachable through the application.
-
 The key is a GitHub *fine-grained personal access token*. It can read issues, pull requests and commit statuses, and nothing else.
+Staging and production each need the secret: make one key for each, so that you can remove one without the other.
 
 ## 1. Create the key on GitHub
 
 1. Click your picture (top right), then **Settings**.
 2. In the left sidebar, click **Developer settings**, then **Personal access tokens** → **Fine-grained tokens**.
 3. Click **Generate new token**.
-4. **Token name**: `Project Monitor`.
+4. **Token name**: `Project Monitor` for production, `Project Monitor staging` for staging.
 5. **Expiration**: choose a date, for example in 90 days or in a year, and note it. Once it has passed, the
    application says that GitHub refused the key.
 6. **Resource owner**: your own account.
-7. **Repository access**: **Only select repositories**, then pick your project repositories. Add new projects here
-   later.
+7. **Repository access**: **Only select repositories**, then pick your project repositories and
+   `projects-management`. Add each new project here later.
 8. **Permissions** → repository permissions: add **Issues**, **Pull requests** and
    **Commit statuses**, each with **Read-only**. GitHub adds **Metadata: Read-only** by itself. Add nothing else, and no account permission.
 

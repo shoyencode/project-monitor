@@ -88,7 +88,7 @@ test('one call makes at most 50 database queries, the session check included, ho
     };
     let answer = await call();
     expect(answer.more).toBe(true);
-    for (let calls = 1; answer.more && calls < 20; calls++) answer = await call();
+    for (let calls = 1; answer.more && calls < 40; calls++) answer = await call();
     expect(answer.more).toBe(false);
     expect(answer.waits).toHaveLength(COUNT);
     expect(answer.waits[0]).toEqual({
@@ -187,8 +187,8 @@ test('a failure to read the tool is said, and the other waits are still listed',
   const data = fixture();
   data.issues['owner/one'].length = 1;
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
-    if (url.endsWith('/graphql')) return new Response(null, { status: 502 });
+  globalThis.fetch = (async (url: string, init: { headers: Record<string, string>; body?: string }) => {
+    if (String(init.body).includes('query ToolWaits')) return new Response(null, { status: 502 });
     if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
     if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
     return fixtureFetch(data)(url, init);

@@ -273,3 +273,24 @@ test('follows the pages of a long list of pull requests, and stops at what was a
   await syncWaits('key', get, store, NOW + 600_000);
   expect(asked).toEqual(['second']);
 });
+
+test('reads a pull request when GitHub leaves something out of a following page of the list', async () => {
+  const { store } = memory();
+  await syncWaits('key', github(0, 0), store, NOW);
+  const asked: string[] = [];
+  const get: GitHubFetch = async (url, { body }) => {
+    if (!url.endsWith('/graphql')) {
+      asked.push(url);
+      return Response.json([]);
+    }
+    if (JSON.parse(body as string).query.startsWith('query MorePulls'))
+      return Response.json({ data: { node: { pulls: list([pullNode({ number: 1 })]) } }, errors: [{}] });
+    const answer = (await index([{ name: 'one', pulls: [] }]).json()) as {
+      data: { viewer: { repositories: { nodes: object[] } } };
+    };
+    Object.assign(answer.data.viewer.repositories.nodes[0] as object, { open: list([], 'second') });
+    return Response.json(answer);
+  };
+  await syncWaits('key', get, store, NOW + 600_000);
+  expect(asked.filter((url) => url.includes('/pulls/1/'))).not.toEqual([]);
+});

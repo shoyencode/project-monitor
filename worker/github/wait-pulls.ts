@@ -100,13 +100,22 @@ export async function changedPulls(repository: Repository, since: number, all: b
   if (!repository.lists) throw new GitHubError(403);
   const updated = (pull: Pull) => Date.parse(pull.updatedAt) >= since;
   const spoken = ({ commits }: Pull) => Date.parse(commits.nodes[0]?.commit.status?.context?.createdAt ?? '') >= since;
+  // Also set when GitHub leaves something out of a following page: nothing is then taken as unchanged.
+  let everything = all;
   const pages = async (first: Connection, states: string[] | null) => {
     let { nodes, pageInfo } = first;
     const pulls = [...nodes];
     // The list of all states is sorted by date: it stops at the first pull request not updated since.
     while (pageInfo.hasNextPage && pageInfo.endCursor && (states || nodes.every(updated))) {
       const variables = { id: repository.nodeId, after: pageInfo.endCursor, states };
-      const { data } = await read<{ node: { pulls: Connection } }>(key, post, MORE_PULLS, variables);
+      const { data, partial } = await read<{ node: { pulls: Connection | null } | null }>(
+        key,
+        post,
+        MORE_PULLS,
+        variables,
+      );
+      everything ||= partial;
+      if (!data.node?.pulls) throw new GitHubError(403);
       ({ nodes, pageInfo } = data.node.pulls);
       pulls.push(...nodes);
     }
@@ -114,6 +123,6 @@ export async function changedPulls(repository: Repository, since: number, all: b
   };
   const open = await pages(repository.lists.open, ['OPEN']);
   const recent = await pages(repository.lists.recent, null);
-  const changed = [...open.filter((pull) => all || updated(pull) || spoken(pull)), ...recent.filter(updated)];
+  const changed = [...open.filter((pull) => everything || updated(pull) || spoken(pull)), ...recent.filter(updated)];
   return [...new Map(changed.map((pull) => [pull.number, pull])).values()].sort((a, b) => a.number - b.number);
 }

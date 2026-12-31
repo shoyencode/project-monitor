@@ -1,13 +1,4 @@
 [
-  "Each page says when it was read",
-  "Refresh reads the open page again and shows what changed",
-  "A visible page reads itself again every 5 minutes, and only the open page",
-  "A hidden page reads nothing, and is read again when it comes back after 5 minutes",
-  "Reading again keeps what is on screen, the filters and the keyboard position",
-  "A reading that fails keeps the data and its time, and says so",
-  "A page is never read twice at the same time",
-  "Reading again after the session ended shows the sign-in screen",
-  "The time and Refresh are accessible, fit the screen and stay out of the lists",
   "A server failure while signing in says that the server had a problem",
   "A server failure while setting up a device says that the server had a problem",
   "A page the server failed to give says that the server had a problem",

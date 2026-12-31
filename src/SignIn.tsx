@@ -27,7 +27,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
 
   return (
     <main className="panel">
-      <h1>{app.name}</h1>
+      <h1 tabIndex={-1}>{app.name}</h1>
       <p className="muted">{app.description}</p>
       <button
         type="button"

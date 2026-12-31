@@ -53,6 +53,8 @@ test('A change of page puts the keyboard focus on the heading of the new page', 
   await page.goBack();
   await expectOn(page, 'Projects');
   await follow(page, 'History');
+  // Back only once History is shown: sooner, the application never leaves the dashboard.
+  await expectOn(page, 'History');
   await page.goBack();
   await expectOn(page, 'Projects');
   await openProject(page);

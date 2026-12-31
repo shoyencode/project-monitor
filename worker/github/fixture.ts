@@ -185,6 +185,47 @@ function project({ issues }: Fixture, asked: string, { owner, name }: { owner: s
   return { data: { repository } };
 }
 
+/**
+ * The answer of the query of the pull requests (wait-pulls.ts). The fixture fits in one page. Every pull request
+ * counts as just updated, so that the tests do not change with time.
+ */
+function waitIndex({ repositories, issues, approvals, statuses }: Fixture) {
+  const updatedAt = new Date().toISOString();
+  type Dated = { number: number; created_at?: string; closed_at?: string | null; merged_at?: string | null };
+  const nodes = (repositories as (Repository & { id: number; owner: { login: string } })[]).map((repository) => {
+    const { id, name, full_name, html_url, owner, topics, archived } = repository;
+    const listed = ((issues[full_name] ?? []) as (Issue & Dated)[]).filter((issue) => issue.pull_request);
+    const pulls = [...listed, ...((approvals?.[full_name] ?? []) as (Approval & Dated)[])].map((pull) => {
+      const head = 'commits' in pull ? pull.commits.at(-1) : undefined;
+      const gate = (statuses?.[head ?? ''] ?? []) as { context: string; created_at: string }[];
+      const last = gate.findLast(({ context }) => context === 'gate');
+      return {
+        number: pull.number,
+        // GitHub dates every pull request. The fixture does not, and what is stored about one needs a date.
+        createdAt: pull.created_at ?? '2026-01-01T00:00:00Z',
+        updatedAt,
+        closedAt: pull.closed_at ?? null,
+        mergedAt: pull.merged_at ?? null,
+        commits: { nodes: [{ commit: { status: last ? { context: { createdAt: last.created_at } } : null } }] },
+      };
+    });
+    const list = (nodes: typeof pulls) => ({ pageInfo: { hasNextPage: false, endCursor: null }, nodes });
+    return {
+      id: full_name,
+      databaseId: id,
+      name,
+      nameWithOwner: full_name,
+      url: html_url,
+      isArchived: !!archived,
+      owner,
+      repositoryTopics: { nodes: (topics ?? []).map((name) => ({ topic: { name } })) },
+      open: list(pulls.filter((pull) => !pull.closedAt)),
+      recent: list(pulls),
+    };
+  });
+  return { data: { viewer: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } };
+}
+
 /** Stands in for GitHub in dev mode, so that the tests need neither a real key nor the network. */
 export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHubFetch {
   const { waited } = followed;
@@ -201,9 +242,10 @@ export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHub
     fixture.approvals = { ...fixture.approvals, [repository]: [...(fixture.approvals?.[repository] ?? []), ...pulls] };
   return async (url, { headers, body }) => {
     if (headers.authorization !== `Bearer ${fixture.key}`) return new Response(null, { status: 401 });
-    const { pathname, searchParams } = new URL(url.slice(API.length), API);
+    const { pathname } = new URL(url.slice(API.length), API);
     if (pathname === '/graphql') {
       const { query: asked, variables } = JSON.parse(body as string);
+      if (asked.startsWith('query WaitIndex')) return Response.json(waitIndex(fixture));
       if (asked.startsWith('query Project')) return Response.json(project(fixture, asked, variables));
       // It has no pull request beyond those of its history, which are all read with it.
       if (asked.startsWith('query WaitedPulls')) return Response.json({ data: {} });
@@ -216,19 +258,12 @@ export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHub
     if (rest && /^issues\/\d+\/events$/.test(rest)) return Response.json([]);
     const sha = rest?.match(/^commits\/([^/]+)\/statuses$/)?.[1];
     if (sha) return Response.json(fixture.statuses?.[sha] ?? []);
-    if (rest === 'pulls') return Response.json(approvals.filter((pull) => !pull.closed_at));
     const [, number, list] = rest?.match(/^pulls\/(\d+)\/(reviews|commits)$/) ?? [];
     if (list) {
       const pull = approvals.find((each) => each.number === Number(number));
       const commits = pull?.commits.map((sha) => ({ sha }));
       return Response.json((list === 'reviews' ? pull?.reviews : commits) ?? []);
     }
-    const issues = rest === 'issues' ? fixture.issues[name as string] : undefined;
-    if (!issues) return new Response(null, { status: 404 });
-    // GitHub dates every issue. The fixture does not, and what is stored about a pull request needs a date.
-    const dated = issues.map((issue) => ({ created_at: '2026-01-01T00:00:00Z', ...(issue as object) }));
-    // Only the reading of approval waits asks for what changed `since`: it also gets the closed pull requests.
-    const closed = searchParams.has('since') ? approvals.filter((pull) => pull.closed_at) : [];
-    return Response.json([...dated, ...closed.map((pull) => ({ ...pull, pull_request: {} }))]);
+    return new Response(null, { status: 404 });
   };
 }

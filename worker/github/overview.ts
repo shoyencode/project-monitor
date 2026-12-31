@@ -60,12 +60,7 @@ export function moreClosed(count: number) {
   return `query MoreClosed(${variables}) {\n${fields.join('\n')}\n}`;
 }
 
-export async function query<Data>(
-  key: string,
-  post: GitHubPost,
-  text: string,
-  variables: Record<string, string | number | null>,
-) {
+export async function ask<Data>(key: string, post: GitHubPost, text: string, variables: Record<string, unknown>) {
   const response = await post(`${API}/graphql`, {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'user-agent': 'project-monitor' },
@@ -73,8 +68,18 @@ export async function query<Data>(
   });
   if (!response.ok) throw new GitHubError(response.status);
   const { data, errors } = (await response.json()) as { data?: Data; errors?: unknown[] };
+  return { data, errors, status: response.status };
+}
+
+export async function query<Data>(
+  key: string,
+  post: GitHubPost,
+  text: string,
+  variables: Record<string, string | number | null>,
+) {
+  const { data, errors, status } = await ask<Data>(key, post, text, variables);
   // GraphQL answers 200 with errors and partial data: showing it would give wrong counts.
-  if (errors || !data) throw new GitHubError(response.status);
+  if (errors || !data) throw new GitHubError(status);
   return data;
 }
 

@@ -20,7 +20,7 @@ export async function syncWaits(): Promise<Answer | 'signed-out'> {
 }
 
 /** The first reading of a long history takes several calls. What is left is read at the next opening. */
-export const MAX_CALLS = 50;
+export const MAX_CALLS = 200;
 
 /** What to show after the `call`th answer: whether to ask again, and what went wrong. */
 export function progress({ more, refused, toolUnread }: Pick<Answer, 'more' | 'refused' | 'toolUnread'>, call: number) {

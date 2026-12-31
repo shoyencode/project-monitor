@@ -49,6 +49,11 @@ export function Project({ name, onSignedOut }: { name: string; onSignedOut: () =
   );
 }
 
+/** The statuses to choose from: those of the items, and the chosen one even once no item has it any more. */
+export function statusChoices(items: Pick<Item, 'status'>[], chosen: string) {
+  return Object.keys(STATUSES).filter((known) => known === chosen || items.some((item) => item.status === known));
+}
+
 function Items({ project }: { project: ProjectDetail }) {
   const { items, more, pullsHidden } = project;
   const [search, setSearch] = useState('');
@@ -63,7 +68,7 @@ function Items({ project }: { project: ProjectDetail }) {
       (!status || item.status === status) &&
       words.every((word) => `#${item.number} ${item.title}`.toLowerCase().includes(word)),
   );
-  const present = Object.keys(STATUSES).filter((known) => items.some((item) => item.status === known));
+  const present = statusChoices(items, status);
   /** A new search or filter starts again from the first items. */
   const change = (set: (value: string) => void) => (event: { target: { value: string } }) => {
     set(event.target.value);

@@ -1,5 +1,7 @@
 /** The browser side of passkeys: asks the server for a challenge, lets the device answer it, sends the answer. */
 
+import { SERVER_PROBLEM } from './projects';
+
 function encode(buffer: ArrayBuffer) {
   return btoa(String.fromCharCode(...new Uint8Array(buffer)))
     .replaceAll('+', '-')
@@ -20,8 +22,8 @@ export async function post<Answer>(path: string, body: object = {}): Promise<Ans
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
-  const answer = await response.json();
-  if (!response.ok) throw new ServerError(answer.error);
+  const answer = await response.json().catch(() => null);
+  if (!response.ok || !answer) throw new ServerError(answer?.error ?? SERVER_PROBLEM);
   return answer;
 }
 

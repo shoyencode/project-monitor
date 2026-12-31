@@ -24,8 +24,15 @@ describe('fetchProjects', () => {
     await expect(fetchProjects()).rejects.toThrow('The GitHub key is not set up yet.');
   });
 
-  it('asks to check the connection when the answer cannot be read', async () => {
-    serverAnswers(new Response('<html>', { status: 502 }));
+  it('says that the server had a problem when the answer is not one of the application', async () => {
+    for (const response of [new Response('<html>', { status: 502 }), Response.json(null), Response.json({})]) {
+      serverAnswers(response);
+      await expect(fetchProjects()).rejects.toThrow('The server had a problem. Try again later.');
+    }
+  });
+
+  it('asks to check the connection when the request cannot be sent', async () => {
+    vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('Failed to fetch')));
     await expect(fetchProjects()).rejects.toThrow('Check your connection, then try again.');
   });
 });

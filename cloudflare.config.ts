@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { bindings, defineConfig } from 'cf/config';
-import app from './app.json' with { type: 'json' };
 import github from './specs/fixtures/github.json' with { type: 'json' };
 import * as entrypoint from './worker/index.ts' with { type: 'cf-worker' };
 
 // Three modes: "dev" on a computer and in CI, then "staging" and "production", two separate applications online.
+// Read, not imported: the Cloudflare plugin refuses to serve a file that this configuration imports.
+const app = JSON.parse(readFileSync(new URL('./app.json', import.meta.url), 'utf8')) as { name: string };
+
 export default defineConfig(({ mode }) => {
   const name = mode === 'production' ? app.name : `${app.name}-staging`;
   return {

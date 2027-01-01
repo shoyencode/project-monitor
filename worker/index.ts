@@ -10,6 +10,9 @@ export default {
   async fetch(request, env) {
     const response = await respond(request, authStore(env.DB), env.SETUP_CODE, env, waitStore(env.DB));
     response.headers.set('cache-control', 'no-store');
+    // public/_headers only covers the static files. An answer of the API is data: nothing in it may load or run.
+    response.headers.set('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+    response.headers.set('x-content-type-options', 'nosniff');
     return response;
   },
 } satisfies ExportedHandler<Bindings>;

@@ -42,10 +42,10 @@ const waiting = (number: number) => ({
   since: '2026-12-29T21:08:00.000Z',
 });
 
-/** Signs in on a screen of this size, then shows the dashboard with this many projects and 2 waits. */
-async function dashboard(page: Page, size: typeof PC, count: number) {
+/** Shows the dashboard of a signed-in page on a screen of this size, with this many projects and 2 waits. */
+async function show(page: Page, size: typeof PC, count: number) {
   await page.setViewportSize(size);
-  await signIn(page);
+  await page.unrouteAll();
   const projects = Array.from({ length: count }, (_, i) => project(i + 1));
   await page.route('**/api/projects', (route) => route.fulfill({ json: { projects } }));
   await page.route('**/api/waits/sync', (route) =>
@@ -61,6 +61,11 @@ const overflow = (page: Page) =>
     down: document.documentElement.scrollHeight - window.innerHeight,
     sideways: document.documentElement.scrollWidth - window.innerWidth,
   }));
+
+async function dashboard(page: Page, size: typeof PC, count: number) {
+  await signIn(page);
+  await show(page, size, count);
+}
 
 async function expectEntirelyOnScreen(parts: Locator[]) {
   for (const part of parts) await expect(part).toBeInViewport({ ratio: 1 });
@@ -116,10 +121,9 @@ test('Eight projects and what waits fit a phone without scrolling', async ({ pag
 });
 
 test('More projects than a screen holds are all reached by scrolling down only', async ({ page }) => {
+  await signIn(page);
   for (const size of [PC, PHONE]) {
-    await page.context().clearCookies();
-    await page.unrouteAll();
-    await dashboard(page, size, 20);
+    await show(page, size, 20);
     expect((await overflow(page)).down).toBeGreaterThan(0);
     expect((await overflow(page)).sideways).toBeLessThanOrEqual(0);
     const last = page.getByRole('article', { name: 'project-20' });
@@ -139,10 +143,9 @@ test('A project line shows its first current issue and how many more there are',
 });
 
 test('A long name or title takes one line and is still read in full', async ({ page }) => {
+  await signIn(page);
   for (const size of [PC, PHONE]) {
-    await page.context().clearCookies();
-    await page.unrouteAll();
-    await dashboard(page, size, 2);
+    await show(page, size, 2);
     const line = page.getByRole('article', { name: project(1).name });
     // Found by their full names, which is what a screen reader says.
     for (const name of [project(1).name, `#11 ${TITLE}`]) {

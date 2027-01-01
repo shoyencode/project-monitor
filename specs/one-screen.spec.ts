@@ -111,6 +111,16 @@ test('Nine projects and what waits fit a small PC screen without scrolling', asy
 test('Eight projects and what waits fit a phone without scrolling', async ({ page }) => {
   await dashboard(page, PHONE, 8);
   await expectFits(page, 8);
+  // The title stays on one line, with "History" and "Sign out" beside it.
+  const middle = async (part: Locator) => {
+    const { y = 0, height = 0 } = (await part.boundingBox()) ?? {};
+    return { at: y + height / 2, height };
+  };
+  const heading = await middle(page.getByRole('heading', { level: 1, name: 'Projects' }));
+  expect(heading.height).toBeLessThan(50);
+  for (const part of [page.getByRole('link', { name: 'History' }), page.getByRole('button', { name: 'Sign out' })]) {
+    expect(Math.abs((await middle(part)).at - heading.at)).toBeLessThan(12);
+  }
   // The charts are not drawn on a phone, but their figures are still there to be read out.
   const weeks = page
     .getByRole('article', { name: 'project-2', exact: true })

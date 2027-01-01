@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
 import { addAuthenticator, registerDevice } from './passkey';
 import { checkAccessibility, expect, test } from './support';
@@ -72,11 +74,20 @@ test('Every page and every API answer forbids type guessing and framing', async 
 });
 
 test('Another page cannot show the application in a frame', async ({ page }) => {
-  // The same site under another name: a different origin, as a stranger's page would be.
-  await page.goto('http://127.0.0.1:4173/');
-  await page.setContent('<iframe src="http://localhost:4173/" title="framed"></iframe>');
-  await page.waitForLoadState('networkidle');
-  await expect(page.frameLocator('iframe').getByRole('button', { name: 'Sign in with a passkey' })).toHaveCount(0);
+  // A stranger's page: its own server, so its own origin, and no policy of its own that could block the frame.
+  const stranger = createServer((_request, response) => {
+    response.setHeader('content-type', 'text/html');
+    response.end('<!doctype html><title>Stranger</title><iframe src="http://localhost:4173/" title="framed"></iframe>');
+  });
+  await new Promise<void>((resolve) => stranger.listen(0, '127.0.0.1', resolve));
+  try {
+    await page.goto(`http://127.0.0.1:${(stranger.address() as AddressInfo).port}/`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.frameLocator('iframe').getByRole('button', { name: 'Sign in with a passkey' })).toHaveCount(0);
+  } finally {
+    stranger.closeAllConnections();
+    stranger.close();
+  }
 });
 
 test('Sign-in, the dashboard, a project and History work under the policy', async ({ page }) => {

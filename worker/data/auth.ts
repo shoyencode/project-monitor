@@ -9,7 +9,9 @@ export function authStore(db: D1Database) {
     async saveChallenge(value: string, purpose: Purpose, expiresAt: number) {
       await db.batch([
         db.prepare('DELETE FROM challenges WHERE expires_at <= ?').bind(Date.now()),
-        db.prepare('INSERT INTO challenges VALUES (?, ?, ?)').bind(value, purpose, expiresAt),
+        db
+          .prepare('INSERT INTO challenges (value, purpose, expires_at) VALUES (?, ?, ?)')
+          .bind(value, purpose, expiresAt),
       ]);
     },
     /** Deletes the challenge in the same statement that reads it, so it can only be used once. */
@@ -18,7 +20,7 @@ export function authStore(db: D1Database) {
       return (await db.prepare(sql).bind(value, purpose, Date.now()).first()) !== null;
     },
     async savePasskey({ id, publicKey, algorithm }: Passkey) {
-      const sql = 'INSERT OR REPLACE INTO passkeys VALUES (?, ?, ?, ?)';
+      const sql = 'INSERT OR REPLACE INTO passkeys (id, public_key, algorithm, created_at) VALUES (?, ?, ?, ?)';
       await db.prepare(sql).bind(id, publicKey, algorithm, Date.now()).run();
     },
     findPasskey(id: string) {
@@ -28,7 +30,7 @@ export function authStore(db: D1Database) {
     async saveSession(tokenHash: string, expiresAt: number) {
       await db.batch([
         db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(Date.now()),
-        db.prepare('INSERT INTO sessions VALUES (?, ?)').bind(tokenHash, expiresAt),
+        db.prepare('INSERT INTO sessions (token_hash, expires_at) VALUES (?, ?)').bind(tokenHash, expiresAt),
       ]);
     },
     async hasSession(tokenHash: string) {

@@ -14,5 +14,6 @@ The first version in production: a private screen to follow your projects. It on
 - History: the latest changes across projects, and how long pull requests waited for your approval over the last 30 days.
 - Each page says when it was read, can be refreshed, and is read again when you come back to it after a while.
 - When the server fails, the message says so instead of advising something else.
+- No other site can show it inside one of its pages, and its pages load only what the application itself serves.
 - Made for the phone first, with a light and a dark theme, usable with a keyboard and a screen reader. It can be
   installed on the phone and the PC.

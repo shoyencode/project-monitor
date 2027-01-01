@@ -27,8 +27,17 @@ const WHAT: Record<HistoryEvent['kind'], (item: string) => string> = {
  * history is then read again if something was added. A failure there does not hide the rest.
  */
 export const readPage: Read<Data> = async (open, show) => {
-  const collecting = readWaits(open);
-  let history = await fetchHistory();
+  let failed = false;
+  const collecting = readWaits(() => open() && !failed);
+  let history: Awaited<ReturnType<typeof fetchHistory>>;
+  try {
+    history = await fetchHistory();
+  } catch (error) {
+    // No series of calls goes on behind a failed page: trying again would start a second one beside it.
+    failed = true;
+    await collecting;
+    throw error;
+  }
   if (history === 'signed-out') return history;
   show?.({ ...history, reading: true });
   const waits = await collecting;

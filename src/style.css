@@ -421,8 +421,10 @@ h2 {
   margin: 0;
 }
 
+/* Never squeezed: on a narrow screen, the time and "Refresh" take the next line instead. */
 .board > header {
-  flex: 1;
+  flex: 1 0 auto;
+  flex-wrap: nowrap;
   justify-content: flex-start;
   width: auto;
 }

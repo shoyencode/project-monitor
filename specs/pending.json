@@ -1,1 +1,6 @@
-[]
+[
+  "A script written into a page does not run",
+  "Every page and every API answer forbids type guessing and framing",
+  "Another page cannot show the application in a frame",
+  "Sign-in, the dashboard, a project and History work under the policy"
+]

@@ -1,13 +1,15 @@
 # Design
 
-Direction: a calm status board. Neutral surfaces, one blue accent, and one card per project that answers "where does it
-stand?" without opening it.
+Direction: a calm status board. Neutral surfaces, one blue accent, and one line per project that answers "where does it
+stand?" without opening it. The dashboard shows it all without scrolling: the owner chose this layout over compact
+cards and over a view that put blocked and active projects first.
 
 Mockups (Claude Design, private to the owner, invented data): https://claude.ai/artifact/WVqyuProQzvwrwyFysyipt
 
 ## Rules
 
-- Phone first, then large screens: cards sit in one column, then as many as fit.
+- Phone first, then large screens. This is a monitoring screen: on the dashboard, 9 projects fit a 1366×650 window and 8
+  a 390×760 phone, with 2 pull requests waiting. Beyond that the page scrolls down; nothing is hidden or folded.
 - Colors, spacing and sizes: the variables of `src/style.css`. A new value goes there, never in a component.
 - Light and dark, following the setting of the device.
 - Every screen handles three states: empty, loading, failed. An error says what to do.
@@ -18,12 +20,14 @@ Mockups (Claude Design, private to the owner, invented data): https://claude.ai/
 
 - Sign-in: one centered panel (`--panel-width`) with the passkey button first, then "Set up this device", which asks for
   the setup code.
-- Dashboard: the "Projects" heading and "Sign out", then the cards. A card holds the name, the state, the current work,
-  a progress bar, the counts of issues done and left, and the issues finished per week as 8 small bars with their
-  numbers, oldest first. Above the cards, the same for all projects together.
-- Approval list, "Waiting for your approval", first on the dashboard: one card per pull request that waits, with its
-  link and since when ("start unknown" if that is not known, and "checks not looked at" when they were not). Under it,
-  one sentence while it is being read, when it could not be read, or when nothing waits.
+- Dashboard: one top bar ("Projects", "History", "Sign out", when it was read and "Refresh"), then the approval list
+  beside the pace of all projects, then one line per project: name, state, first current issue and how many more, a
+  progress bar with the issues done and left, and the issues finished per week as 8 small bars with their numbers,
+  oldest first. A name or title too long for its column is cut; a screen reader reads it in full. Below `62rem` a line
+  takes two rows, and the bar and the weekly charts are not drawn (a screen reader still reads the charts).
+- Approval list, "Waiting for your approval" with their number: each pull request that waits, with its link and since
+  when ("start unknown" if that is not known, and "checks not looked at" when they were not). Under it, one sentence
+  while it is being read, when it could not be read, or when nothing waits.
 - Project page: "All projects", a search field with type and status filters, then one card per issue or pull request
   with its link, status and type. 50 at a time.
 - History: "All projects", then one card per event, newest first: the issue or pull request with its link, then the

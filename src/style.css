@@ -40,6 +40,10 @@
   --filter-min-width: 8rem;
   --panel-width: 22.5rem;
   --content-width: 60rem;
+  --board-width: 90rem;
+  --total-width: 26rem;
+  --row-pace-height: 1rem;
+  --total-pace-height: 1.5rem;
 
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
@@ -174,32 +178,6 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.waiting {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-bottom: var(--space-5);
-}
-
-.waiting ul {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.waiting li {
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-
-.waiting p {
-  margin: 0;
-}
-
 .updated {
   display: flex;
   flex-wrap: wrap;
@@ -238,14 +216,6 @@ h2 {
   margin: 0;
 }
 
-.card-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .state {
   display: inline-flex;
   gap: var(--space-2);
@@ -275,28 +245,6 @@ h2 {
   color: var(--done-text);
 }
 
-.work {
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-
-.work p {
-  color: var(--muted);
-  font-size: var(--text-small);
-}
-
-.work ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.work a,
-.work > span {
-  display: block;
-  padding: var(--space-2) 0;
-}
-
 .bar {
   height: var(--bar-height);
   overflow: hidden;
@@ -314,21 +262,6 @@ h2 {
   justify-content: space-between;
   color: var(--muted);
   font-size: var(--text-medium);
-}
-
-.total {
-  margin-bottom: var(--space-5);
-}
-
-.pace-title,
-.pace-ends {
-  color: var(--muted);
-  font-size: var(--text-small);
-}
-
-.pace-ends {
-  display: flex;
-  justify-content: space-between;
 }
 
 .pace {
@@ -396,7 +329,6 @@ h2 {
 
 /* A link that is alone on its line stays easy to touch. */
 .waiting a,
-.card-title a,
 .links a,
 .items a {
   display: inline-block;
@@ -471,4 +403,203 @@ h2 {
   margin: 0;
   font-size: var(--text-large);
   font-weight: 600;
+}
+
+/* The dashboard: one line per project, so that everything shows without scrolling. */
+.board {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  max-width: var(--board-width);
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+
+.board > * {
+  width: 100%;
+  margin: 0;
+}
+
+.board > header {
+  flex: 1;
+  justify-content: flex-start;
+  width: auto;
+}
+
+.board > .updated {
+  width: auto;
+  margin-left: auto;
+}
+
+.strip {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.waiting {
+  flex: 1;
+  padding: var(--space-2) var(--space-3);
+}
+
+.waiting ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.waiting li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+}
+
+.total {
+  --pace-height: var(--total-pace-height);
+  padding: var(--space-2) var(--space-3);
+}
+
+.rows {
+  gap: 0;
+  padding: 0;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name state" "work issues";
+  align-items: center;
+  gap: 0 var(--space-3);
+  padding: 2px var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.columns + .row {
+  border-top: 0;
+}
+
+.row h2 {
+  grid-area: name;
+  font-size: var(--text-base);
+}
+
+.row .state {
+  grid-area: state;
+  justify-self: end;
+}
+
+/* A name or a title keeps its line: the full text stays for a screen reader, and as a tooltip. */
+.row h2 a,
+.row .work a,
+.row .work .idle {
+  display: block;
+  min-height: var(--space-5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work {
+  grid-area: work;
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-medium);
+}
+
+.row .work a,
+.row .work .idle {
+  min-width: 0;
+}
+
+.row .more-work {
+  flex: none;
+}
+
+.issues {
+  grid-area: issues;
+}
+
+.row .counts {
+  gap: var(--space-2);
+  font-size: var(--text-small);
+}
+
+.columns,
+.row .bar {
+  display: none;
+}
+
+/* On a narrow screen the charts are not drawn, but a screen reader still reads their figures. */
+.row .pace,
+.strip .total {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (min-width: 62rem) {
+  .waiting ul {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--space-5);
+  }
+
+  .waiting li {
+    justify-content: flex-start;
+  }
+
+  .strip .total {
+    position: static;
+    flex: 0 0 var(--total-width);
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .columns,
+  .row {
+    display: grid;
+    grid-template-columns: 11rem 7.5rem minmax(0, 1fr) 11rem 13rem;
+    grid-template-areas: "name state work issues pace";
+    gap: var(--space-3);
+  }
+
+  .columns {
+    padding: var(--space-1) var(--space-3);
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: var(--text-small);
+    font-weight: 600;
+  }
+
+  .row .state {
+    justify-self: start;
+  }
+
+  .row .bar {
+    display: block;
+  }
+
+  .row .counts {
+    justify-content: space-between;
+  }
+
+  .row .pace {
+    --pace-height: var(--row-pace-height);
+
+    position: static;
+    grid-area: pace;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
 }

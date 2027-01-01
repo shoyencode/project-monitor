@@ -96,12 +96,13 @@ export function App() {
     );
   }
   return (
-    <main>
+    <main className={project ? undefined : 'board'}>
       <header>
         {/* A new element for each page, so that a screen reader says it even if the heading already had the focus. */}
         <h1 key={project} tabIndex={-1}>
           {heading}
         </h1>
+        {!project && <a href={`#/${HISTORY}`}>History</a>}
         <button type="button" onClick={() => signOut().then(setState)}>
           Sign out
         </button>
@@ -111,12 +112,7 @@ export function App() {
       ) : project ? (
         <Project key={project} name={project} onSignedOut={showSignIn} />
       ) : (
-        <>
-          <p className="links">
-            <a href={`#/${HISTORY}`}>History</a>
-          </p>
-          <Dashboard onSignedOut={showSignIn} />
-        </>
+        <Dashboard onSignedOut={showSignIn} />
       )}
     </main>
   );

@@ -1,5 +1,5 @@
 import { TotalPace } from './Pace';
-import { ProjectCard } from './ProjectCard';
+import { ProjectRow } from './ProjectRow';
 import { fetchProjects, type Project } from './projects';
 import { type Read, Updated, useReading } from './reading';
 import { readWaiting, Waiting, type Waits } from './Waiting';
@@ -68,11 +68,21 @@ export function Dashboard({ onSignedOut }: { onSignedOut: () => void }) {
         <NoProjects />
       ) : (
         <>
-          {data.waiting && <Waiting {...data.waiting} />}
-          <TotalPace projects={data.projects} />
-          <div className="cards">
+          <div className="strip">
+            {data.waiting && <Waiting {...data.waiting} />}
+            <TotalPace projects={data.projects} />
+          </div>
+          <div className="card rows">
+            {/* Each line says what its figures are: these names are for the eye. */}
+            <div className="columns" aria-hidden="true">
+              <span>Project</span>
+              <span>State</span>
+              <span>Current work</span>
+              <span>Issues</span>
+              <span>Finished per week</span>
+            </div>
             {data.projects.map((project) => (
-              <ProjectCard key={project.url} project={project} />
+              <ProjectRow key={project.url} project={project} />
             ))}
           </div>
         </>

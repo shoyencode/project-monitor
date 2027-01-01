@@ -5,30 +5,23 @@ import type { Project } from './projects';
 export function Pace({ counts }: { counts: number[] }) {
   const highest = Math.max(1, ...counts);
   return (
-    <div>
-      <p className="pace-title">Finished per week</p>
-      <ol className="pace" aria-label="Issues finished per week">
-        {counts.map((count, i) => {
-          const end = 7 * (counts.length - 1 - i);
-          return (
-            <li key={end}>
-              <span>{count}</span>
-              <span className="hidden-text">
-                {' '}
-                finished, {end} to {end + 7} days ago
-              </span>
-              <div aria-hidden="true">
-                <span style={{ height: `${(100 * count) / highest}%` }} />
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="pace-ends" aria-hidden="true">
-        <span>8 weeks ago</span>
-        <span>now</span>
-      </p>
-    </div>
+    <ol className="pace" aria-label="Issues finished per week">
+      {counts.map((count, i) => {
+        const end = 7 * (counts.length - 1 - i);
+        return (
+          <li key={end}>
+            <span>{count}</span>
+            <span className="hidden-text">
+              {' '}
+              finished, {end} to {end + 7} days ago
+            </span>
+            <div aria-hidden="true">
+              <span style={{ height: `${(100 * count) / highest}%` }} />
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -37,7 +30,7 @@ export function TotalPace({ projects }: { projects: Project[] }) {
   const counts = Array.from({ length: 8 }, (_, i) => projects.reduce((sum, { pace }) => sum + (pace[i] ?? 0), 0));
   return (
     <section className="card total" aria-labelledby={title}>
-      <h2 id={title}>Pace of all projects</h2>
+      <h2 id={title}>Pace of all projects, per week</h2>
       <Pace counts={counts} />
     </section>
   );

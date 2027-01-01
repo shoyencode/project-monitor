@@ -31,12 +31,15 @@ export async function readWaiting(
 /** The pull requests that wait for the owner's approval. Nothing here lets the reader act. */
 export function Waiting({ waits, reading, problem }: Waits) {
   return (
-    <section className="waiting" aria-labelledby="waiting">
-      <h2 id="waiting">Waiting for your approval</h2>
+    <section className="card waiting" aria-labelledby="waiting">
+      <h2 id="waiting">
+        Waiting for your approval
+        {waits.length > 0 && ` (${waits.length})`}
+      </h2>
       {waits.length > 0 && (
         <ul>
           {waits.map(({ repository, number, url, since, unchecked }) => (
-            <li key={url} className="card">
+            <li key={url}>
               <a href={url}>
                 {repository} #{number}
               </a>

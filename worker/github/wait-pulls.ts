@@ -53,8 +53,8 @@ export const WAIT_INDEX = `query WaitIndex($after: String) {
         id databaseId name nameWithOwner url isArchived
         owner { login }
         repositoryTopics(first: 20) { nodes { topic { name } } }
-        open: pullRequests(first: 50, states: [OPEN], ${ORDER}) { ${PULLS} }
-        recent: pullRequests(first: 20, ${ORDER}) { ${PULLS} }
+        open: pullRequests(first: 20, states: [OPEN], ${ORDER}) { ${PULLS} }
+        recent: pullRequests(first: 10, ${ORDER}) { ${PULLS} }
       }
     }
   }
@@ -125,4 +125,57 @@ export async function changedPulls(repository: Repository, since: number, all: b
   const recent = await pages(repository.lists.recent, null);
   const changed = [...open.filter((pull) => everything || updated(pull) || spoken(pull)), ...recent.filter(updated)];
   return [...new Map(changed.map((pull) => [pull.number, pull])).values()].sort((a, b) => a.number - b.number);
+}
+
+export type Details = {
+  timelineItems: { nodes: { __typename: string; createdAt: string }[] };
+  reviews: {
+    nodes: {
+      fullDatabaseId: string;
+      state: string;
+      submittedAt: string | null;
+      author: { login: string } | null;
+      commit: { oid: string } | null;
+    }[];
+  };
+  /** `hasNextPage`: there are more commits than one answer holds. */
+  commits: {
+    pageInfo: { hasNextPage: boolean };
+    nodes: { commit: { oid: string; status: { context: { createdAt: string } | null } | null } }[];
+  };
+};
+
+const EVENTS = ['ClosedEvent', 'ReopenedEvent', 'HeadRefForcePushedEvent'];
+const DETAILS = `timelineItems(last: 100, itemTypes: [CLOSED_EVENT, REOPENED_EVENT, HEAD_REF_FORCE_PUSHED_EVENT]) {
+    nodes { __typename ${EVENTS.map((type) => `... on ${type} { createdAt }`).join(' ')} }
+  }
+  reviews(last: 100, states: [APPROVED, CHANGES_REQUESTED]) { nodes { fullDatabaseId state submittedAt author { login } commit { oid } } }
+  commits(first: 100) { pageInfo { hasNextPage } nodes { commit { oid status { context(name: "gate") { createdAt } } } } }`;
+
+/** The details of `count` pull requests at once: `p0`, `p1`… answer `$id0` and `$n0`… */
+export function detailsQuery(count: number) {
+  const indexes = Array.from({ length: count }, (_, i) => i);
+  const variables = indexes.map((i) => `$id${i}: ID!, $n${i}: Int!`).join(', ');
+  const fields = indexes.map(
+    (i) => `p${i}: node(id: $id${i}) { ... on Repository { pullRequest(number: $n${i}) { ${DETAILS} } } }`,
+  );
+  return `query PullDetails(${variables}) {\n${fields.join('\n')}\n}`;
+}
+
+/** What happened to these pull requests of one repository, in one request. */
+export async function readDetails(repository: Repository, pulls: Pull[], key: string, post: GitHubPost) {
+  const variables = Object.fromEntries(
+    pulls.flatMap(({ number }, i) => [
+      [`id${i}`, repository.nodeId],
+      [`n${i}`, number],
+    ]),
+  );
+  type Answer = Record<string, { pullRequest: Details | null } | null>;
+  const { data, partial } = await read<Answer>(key, post, detailsQuery(pulls.length), variables);
+  const details = pulls.map((_, i) => {
+    const found = data[`p${i}`]?.pullRequest;
+    if (!found?.timelineItems || !found.reviews || !found.commits) throw new GitHubError(403);
+    return found;
+  });
+  return { details, partial };
 }

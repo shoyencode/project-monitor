@@ -206,7 +206,7 @@ function waitIndex({ repositories, issues, approvals, statuses }: Fixture) {
         updatedAt,
         closedAt: pull.closed_at ?? null,
         mergedAt: pull.merged_at ?? null,
-        commits: { nodes: [{ commit: { status: last ? { context: { createdAt: last.created_at } } : null } }] },
+        commits: { nodes: [{ commit: { status: last ? { context: { createdAt: updatedAt } } : null } }] },
       };
     });
     const list = (nodes: typeof pulls) => ({ pageInfo: { hasNextPage: false, endCursor: null }, nodes });
@@ -224,6 +224,34 @@ function waitIndex({ repositories, issues, approvals, statuses }: Fixture) {
     };
   });
   return { data: { viewer: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } };
+}
+
+/** The answer of the query of the details of pull requests (wait-pulls.ts). A fixture pull request has no event. */
+function pullDetails({ approvals, statuses }: Fixture, variables: Record<string, string | number>) {
+  type Reviewed = { id: number; state: string; commit_id: string; submitted_at?: string; user: { login: string } };
+  const createdAt = new Date().toISOString();
+  const count = Object.keys(variables).length / 2;
+  const data = Array.from({ length: count }, (_, i) => {
+    const pull = approvals?.[variables[`id${i}`] as string]?.find((each) => each.number === variables[`n${i}`]);
+    const reviews = ((pull?.reviews ?? []) as Reviewed[]).map(({ id, state, commit_id, submitted_at, user }) => ({
+      fullDatabaseId: String(id),
+      state,
+      submittedAt: submitted_at ?? null,
+      author: user,
+      commit: { oid: commit_id },
+    }));
+    const commits = (pull?.commits ?? []).map((oid) => {
+      const spoken = (statuses?.[oid] ?? []).length > 0;
+      return { commit: { oid, status: spoken ? { context: { createdAt } } : null } };
+    });
+    const pullRequest = {
+      timelineItems: { nodes: [] },
+      reviews: { nodes: reviews },
+      commits: { pageInfo: { hasNextPage: false }, nodes: commits },
+    };
+    return [`p${i}`, { pullRequest }];
+  });
+  return { data: Object.fromEntries(data) };
 }
 
 /** Stands in for GitHub in dev mode, so that the tests need neither a real key nor the network. */
@@ -246,6 +274,7 @@ export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHub
     if (pathname === '/graphql') {
       const { query: asked, variables } = JSON.parse(body as string);
       if (asked.startsWith('query WaitIndex')) return Response.json(waitIndex(fixture));
+      if (asked.startsWith('query PullDetails')) return Response.json(pullDetails(fixture, variables));
       if (asked.startsWith('query Project')) return Response.json(project(fixture, asked, variables));
       // It has no pull request beyond those of its history, which are all read with it.
       if (asked.startsWith('query WaitedPulls')) return Response.json({ data: {} });
@@ -253,17 +282,9 @@ export function fixtureFetch({ tool, unfollowed, ...followed }: Fixture): GitHub
       return Response.json(asked.startsWith('query History') ? history(fixture) : overview(fixture));
     }
     if (pathname === '/user/repos') return Response.json(fixture.repositories);
-    const [, name, rest] = pathname.match(/^\/repos\/([^/]+\/[^/]+)\/(.+)$/) ?? [];
-    const approvals = fixture.approvals?.[name as string] ?? [];
-    if (rest && /^issues\/\d+\/events$/.test(rest)) return Response.json([]);
+    const [, , rest] = pathname.match(/^\/repos\/([^/]+\/[^/]+)\/(.+)$/) ?? [];
     const sha = rest?.match(/^commits\/([^/]+)\/statuses$/)?.[1];
     if (sha) return Response.json(fixture.statuses?.[sha] ?? []);
-    const [, number, list] = rest?.match(/^pulls\/(\d+)\/(reviews|commits)$/) ?? [];
-    if (list) {
-      const pull = approvals.find((each) => each.number === Number(number));
-      const commits = pull?.commits.map((sha) => ({ sha }));
-      return Response.json((list === 'reviews' ? pull?.reviews : commits) ?? []);
-    }
     return new Response(null, { status: 404 });
   };
 }

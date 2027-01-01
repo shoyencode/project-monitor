@@ -114,7 +114,10 @@ export function waitStore(db: D1Database) {
       return [...pulls.values()];
     },
 
-    /** Saves at once what one call read: a mark of where to resume is never kept without what was read. */
+    /**
+     * Saves at once what one call read: a mark of where to resume is never kept without what was read. Returns how
+     * many facts were new.
+     */
     async save({ facts, commits, syncs }: { facts: Fact[]; commits: Commits[]; syncs: RepoSync[] }) {
       const statements = [
         ...insert(
@@ -134,7 +137,10 @@ export function waitStore(db: D1Database) {
           syncs.map((s) => [s.repoId, s.completedAt, s.startedAt, s.nextNumber, s.nextCommit, s.refusedAt]),
         ),
       ];
-      if (statements.length) await db.batch(statements);
+      if (!statements.length) return 0;
+      const results = await db.batch(statements);
+      // The facts come first, when there are any.
+      return facts.length ? (results?.[0]?.meta.changes ?? 0) : 0;
     },
   };
 }

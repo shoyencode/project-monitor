@@ -5,13 +5,16 @@
  */
 import type { Commits, Fact, RepoSync, WaitStore } from '../data/waits';
 import { API, GitHubError, type GitHubFetch, request } from './projects';
-import { changedPulls, type Pull, type Repository, readIndex } from './wait-pulls';
+import { changedPulls, type Details, type Pull, type Repository, readDetails, readIndex } from './wait-pulls';
 
 /**
- * How many requests for the details of pull requests one call makes. Each costs CPU time, of which the free plan
- * gives 10 ms per call: the page asks for another call when there is more.
+ * How many requests for the details of pull requests one call makes: one for several of them at once, then one per
+ * commit with a new status. Each costs CPU time, of which the free plan gives 10 ms per call: the page asks for
+ * another call when there is more.
  */
-const MAX_DETAILS = 10;
+const MAX_DETAILS = 7;
+/** How many pull requests are asked for at once. */
+const PULLS_AT_ONCE = 10;
 /** The free plan allows 50 outgoing requests per call. This leaves room for the other requests of the same call. */
 const MAX_REQUESTS = 35;
 /** A repository read this recently is left alone, which also ends the series of calls. */
@@ -23,7 +26,6 @@ const FIRST_READING = 90 * 24 * 3_600_000;
 
 /** What one call has read, saved at its end. */
 type Batch = { facts: Fact[]; commits: Commits[]; syncs: RepoSync[] };
-type Review = { id: number; state: string; commit_id: string; submitted_at?: string; user: { login: string } | null };
 type Status = {
   id: number;
   context: string;
@@ -33,37 +35,44 @@ type Status = {
   creator: { login: string } | null;
 };
 
-type IssueEvent = { id: number; event: string; created_at: string };
 /** The events of a pull request that a wait depends on, which nothing else dates. */
-const EVENTS = new Map<string, Fact['kind']>([
-  ['closed', 'closed'],
-  ['reopened', 'reopened'],
-  ['head_ref_force_pushed', 'force_pushed'],
-]);
+const EVENTS: Record<string, Fact['kind']> = {
+  ClosedEvent: 'closed',
+  ReopenedEvent: 'reopened',
+  HeadRefForcePushedEvent: 'force_pushed',
+};
 
 class OutOfRequests extends Error {}
 
-/** Follows the "next" links of GitHub, counting every request of this call. */
-function reader(key: string, get: GitHubFetch) {
-  let requests = 0;
-  return async <Item>(path: string) => {
-    const items: Item[] = [];
-    let url: string | undefined = `${API}${path}`;
-    while (url) {
-      if (requests++ === MAX_DETAILS) throw new OutOfRequests();
-      const response: Response = await request(url, key, get);
-      if (!response.ok) throw new GitHubError(response.status);
-      const page = (await response.json()) as Item[];
-      items.push(...page);
-      const next: string | undefined = response.headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
-      // The key is only ever sent to GitHub.
-      url = next?.startsWith(`${API}/`) ? next : undefined;
-    }
-    return items;
+/** The requests for details of one call, all counted together. */
+function budget(key: string, get: GitHubFetch) {
+  let left = MAX_DETAILS;
+  const spend = () => {
+    if (left <= 0) throw new OutOfRequests();
+    left--;
+  };
+  return {
+    left: () => left,
+    spend,
+    /** Follows the "next" links of GitHub. */
+    list: async <Item>(path: string) => {
+      const items: Item[] = [];
+      let url: string | undefined = `${API}${path}`;
+      while (url) {
+        spend();
+        const response: Response = await request(url, key, get);
+        if (!response.ok) throw new GitHubError(response.status);
+        items.push(...((await response.json()) as Item[]));
+        const next: string | undefined = response.headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
+        // The key is only ever sent to GitHub.
+        url = next?.startsWith(`${API}/`) ? next : undefined;
+      }
+      return items;
+    },
   };
 }
 
-type Read = ReturnType<typeof reader>;
+type Budget = ReturnType<typeof budget>;
 
 function statusKind({ state, description }: Status): Fact['kind'] {
   if (state === 'success') return 'success';
@@ -71,50 +80,84 @@ function statusKind({ state, description }: Status): Fact['kind'] {
   return description?.startsWith('Waiting for the approval') ? 'waiting' : 'checking';
 }
 
-/** Reads one pull request, with the statuses from the commit `sync.nextCommit` on, moving that mark as it goes. */
-async function readPull(repository: Repository, pull: Pull, sync: RepoSync, now: number, read: Read, batch: Batch) {
-  const base = `/repos/${repository.full_name}`;
+/** What the details of a pull request say, and which of its commits have statuses to read, by their place. */
+async function known(
+  repository: Repository,
+  pull: Pull,
+  { timelineItems, reviews, commits }: Details,
+  since: number,
+  unsure: boolean,
+  now: number,
+  rest: Budget,
+  batch: Batch,
+) {
   const fact = { repoId: repository.id, number: pull.number };
+  // GitHub gives no number to these events: their time tells them apart.
   const event = (kind: Fact['kind'], time: string): Fact => {
     const at = Date.parse(time);
     return { ...fact, source: 'pull', githubId: at, sha: null, kind, at };
   };
-  const events = [event('opened', pull.createdAt)];
-  if (pull.closedAt) events.push(event(pull.mergedAt ? 'merged' : 'closed', pull.closedAt));
-  batch.facts.push(...events);
+  batch.facts.push(event('opened', pull.createdAt));
+  if (pull.closedAt) batch.facts.push(event(pull.mergedAt ? 'merged' : 'closed', pull.closedAt));
   // A pull request now closed may have been opened again and waited since the last reading.
-  const history = await read<IssueEvent>(`${base}/issues/${pull.number}/events?per_page=100`);
   batch.facts.push(
-    ...history.flatMap<Fact>(({ id, event, created_at }) => {
-      const kind = EVENTS.get(event);
-      const at = Date.parse(created_at);
-      return kind ? [{ ...fact, source: 'pull', githubId: id, sha: null, kind, at }] : [];
+    ...timelineItems.nodes.flatMap(({ __typename, createdAt }) => {
+      const kind = EVENTS[__typename];
+      return kind ? [event(kind, createdAt)] : [];
     }),
   );
-  const reviews = await read<Review>(`${base}/pulls/${pull.number}/reviews?per_page=100`);
   batch.facts.push(
-    ...reviews.flatMap<Fact>(({ id, state, commit_id, submitted_at, user }) => {
-      const verdict = state === 'APPROVED' || state === 'CHANGES_REQUESTED';
-      if (!verdict || !submitted_at || user?.login !== repository.owner.login) return [];
+    ...reviews.nodes.flatMap<Fact>(({ fullDatabaseId, state, commit, submittedAt, author }) => {
+      if (!commit || !submittedAt || author?.login !== repository.owner.login) return [];
       const kind = state === 'APPROVED' ? 'approved' : 'changes_requested';
-      return [{ ...fact, source: 'review', githubId: id, sha: commit_id, kind, at: Date.parse(submitted_at) }];
+      const at = Date.parse(submittedAt);
+      return [{ ...fact, source: 'review', githubId: Number(fullDatabaseId), sha: commit.oid, kind, at }];
     }),
   );
-  const commits = await read<{ sha: string }>(`${base}/pulls/${pull.number}/commits?per_page=100`);
-  const shas = commits.map(({ sha }) => sha);
+  let shas = commits.nodes.map(({ commit }) => commit.oid);
+  // The head is always read: the current wait must not depend on GitHub dating its status in the details.
+  let due = commits.nodes.map(({ commit }, place) => {
+    const spoken = Date.parse(commit.status?.context?.createdAt ?? '') >= since;
+    return unsure || spoken || place === commits.nodes.length - 1;
+  });
+  // A pull request with more commits than one answer holds has them all read over REST, and all their statuses.
+  if (commits.pageInfo.hasNextPage) {
+    const path = `/repos/${repository.full_name}/pulls/${pull.number}/commits?per_page=100`;
+    shas = (await rest.list<{ sha: string }>(path)).map(({ sha }) => sha);
+    due = shas.map(() => true);
+  }
   if (shas.length) batch.commits.push({ ...fact, shas, seenAt: now, closed: !!pull.closedAt });
-  for (const { sha } of commits.slice(sync.nextCommit)) {
-    const statuses = await read<Status>(`${base}/commits/${sha}/statuses?per_page=100`);
-    batch.facts.push(
-      ...statuses
-        // Anyone who can push may post a status: only those of the gate's workflow count.
-        .filter(({ context, creator }) => context === 'gate' && creator?.login === 'github-actions[bot]')
-        .map((status): Fact => {
-          const at = Date.parse(status.created_at);
-          return { ...fact, source: 'status', githubId: status.id, sha, kind: statusKind(status), at };
-        }),
-    );
-    sync.nextCommit++;
+  return { fact, shas, due };
+}
+
+type Known = Awaited<ReturnType<typeof known>>;
+
+/** Reads at once the statuses of as many commits as the call still allows. Says where to resume, if not at the end. */
+async function readStatuses(repository: Repository, found: Known[], sync: RepoSync, rest: Budget, batch: Batch) {
+  const wanted = found.flatMap(({ fact, shas, due }) => {
+    const from = fact.number === sync.nextNumber ? sync.nextCommit : 0;
+    return shas.flatMap((sha, place) => (place >= from && due[place] ? [{ ...fact, sha, place }] : []));
+  });
+  const next = wanted[rest.left()];
+  await Promise.all(
+    wanted.slice(0, rest.left()).map(async ({ repoId, number, sha }) => {
+      const path = `/repos/${repository.full_name}/commits/${sha}/statuses?per_page=100`;
+      const statuses = await rest.list<Status>(path);
+      batch.facts.push(
+        ...statuses
+          // Anyone who can push may post a status: only those of the gate's workflow count.
+          .filter(({ context, creator }) => context === 'gate' && creator?.login === 'github-actions[bot]')
+          .map((status): Fact => {
+            const at = Date.parse(status.created_at);
+            return { repoId, number, source: 'status', githubId: status.id, sha, kind: statusKind(status), at };
+          }),
+      );
+    }),
+  );
+  if (next) {
+    sync.nextNumber = next.number;
+    sync.nextCommit = next.place;
+    throw new OutOfRequests();
   }
 }
 
@@ -123,7 +166,7 @@ async function readPull(repository: Repository, pull: Pull, sync: RepoSync, now:
  * that GitHub did not let some repository be read.
  */
 export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore, now = Date.now()) {
-  const read = reader(key, get);
+  const rest = budget(key, get);
   // The lists of pull requests, counted apart: they are light, and are all needed before any pull request is read.
   let requests = 0;
   const post: GitHubFetch = (url, init) => {
@@ -157,17 +200,28 @@ export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore,
         refusedAt: null,
       };
       try {
-        sync = { ...found, refusedAt: null };
+        const resumed: RepoSync = { ...found, refusedAt: null };
+        sync = resumed;
         const startedAt = sync.startedAt ?? now;
         sync.startedAt = startedAt;
         const since = sync.completedAt ? sync.completedAt - OVERLAP : now - FIRST_READING;
         // A repository never read, or of which GitHub left something out, has all its open pull requests read.
         const all = !sync.completedAt || index.partial;
-        for (const pull of await changedPulls(repository, since, all, key, post)) {
-          if (pull.number < sync.nextNumber) continue;
-          if (pull.number !== sync.nextNumber) sync.nextCommit = 0;
-          sync.nextNumber = pull.number;
-          await readPull(repository, pull, sync, now, read, batch);
+        const changed = await changedPulls(repository, since, all, key, post);
+        const pulls = changed.filter((pull) => pull.number >= resumed.nextNumber);
+        // A first reading takes every status, whatever its date.
+        const newer = sync.completedAt ? since : 0;
+        for (let start = 0; start < pulls.length; start += PULLS_AT_ONCE) {
+          const chunk = pulls.slice(start, start + PULLS_AT_ONCE);
+          const first = chunk[0] as Pull;
+          if (first.number !== sync.nextNumber) sync.nextCommit = 0;
+          sync.nextNumber = first.number;
+          rest.spend();
+          const { details, partial } = await readDetails(repository, chunk, key, get);
+          const found: Known[] = [];
+          for (const [i, pull] of chunk.entries())
+            found.push(await known(repository, pull, details[i] as Details, newer, partial, now, rest, batch));
+          await readStatuses(repository, found, sync, rest, batch);
         }
         batch.syncs.push({ ...sync, completedAt: startedAt, startedAt: null, nextNumber: 0, nextCommit: 0 });
         sync = undefined;
@@ -184,6 +238,6 @@ export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore,
     if (sync) batch.syncs.push(sync);
     more = true;
   }
-  await store.save(batch);
-  return { more, refused, repositories };
+  const added = await store.save(batch);
+  return { more, refused, repositories, changed: added > 0 };
 }

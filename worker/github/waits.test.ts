@@ -10,12 +10,14 @@ function memory() {
   const commits = new Map<string, Commits>();
   const store: WaitStore = {
     async save(batch) {
+      const before = facts.size;
       for (const fact of batch.facts) {
         const id = `${fact.repoId} ${fact.number} ${fact.source} ${fact.githubId}`;
         if (!facts.has(id)) facts.set(id, fact);
       }
       for (const list of batch.commits) commits.set(`${list.number} ${list.shas.at(-1)}`, list);
       for (const sync of batch.syncs) syncs.set(sync.repoId, { ...sync });
+      return facts.size - before;
     },
     readSyncs: async () => [...syncs.values()],
     readOpen: async () => [],
@@ -79,24 +81,79 @@ function index(repositories: { name: string; pulls: Listed[] }[]) {
   return Response.json({ data: { viewer: { repositories: list(nodes) } } });
 }
 
+const TYPES: Record<string, string> = {
+  closed: 'ClosedEvent',
+  reopened: 'ReopenedEvent',
+  head_ref_force_pushed: 'HeadRefForcePushedEvent',
+};
+
+/**
+ * The answer of the query of the details of pull requests, made from the same pages as REST would give. A commit has
+ * a status of the gate when there is a page of statuses for it.
+ */
+function detailed(body: string, pages: Record<string, unknown>, commits = 0) {
+  const { variables } = JSON.parse(body);
+  const data = Array.from({ length: Object.keys(variables).length / 2 }, (_, i) => {
+    const base = `/repos/owner/${(variables[`id${i}`] as string).slice('node-'.length)}`;
+    const number = variables[`n${i}`] as number;
+    const page = <Item>(path: string) => (pages[`${base}/${path}`] ?? []) as Item[];
+    const listed = pages[`${base}/pulls/${number}/commits`] as { sha: string }[] | undefined;
+    const shas = listed ?? Array.from({ length: commits }, (_, j) => ({ sha: `${number}-${j}` }));
+    const pullRequest = {
+      timelineItems: {
+        nodes: page<{ event: string; created_at: string }>(`issues/${number}/events`).flatMap((each) =>
+          TYPES[each.event] ? [{ __typename: TYPES[each.event], createdAt: each.created_at }] : [],
+        ),
+      },
+      reviews: {
+        nodes: page<ReturnType<typeof review>>(`pulls/${number}/reviews`).map((each) => ({
+          fullDatabaseId: String(each.id),
+          state: each.state,
+          submittedAt: each.submitted_at,
+          author: each.user,
+          commit: { oid: each.commit_id },
+        })),
+      },
+      commits: {
+        pageInfo: { hasNextPage: false },
+        nodes: shas.map(({ sha }) => {
+          const spoken = page<{ created_at: string }>(`commits/${sha}/statuses`).map((each) => each.created_at);
+          const createdAt = spoken.sort().at(-1);
+          return { commit: { oid: sha, status: createdAt ? { context: { createdAt } } : null } };
+        }),
+      },
+    };
+    return [`p${i}`, { pullRequest }];
+  });
+  return Response.json({ data: Object.fromEntries(data) });
+}
+
 /** A GitHub with one repository and `count` open pull requests of `commits` commits each, or those `listed`. */
 function github(count: number, commits: number, pages: Record<string, unknown> = {}, listed?: Listed[]) {
   const pulls = listed ?? Array.from({ length: count }, (_, i) => ({ number: i + 1 }));
-  return vi.fn<GitHubFetch>(async (url) => {
+  return vi.fn<GitHubFetch>(async (url, { body }) => {
     const path = url.slice(API.length).split('?')[0] as string;
     if (path in pages) return Response.json(pages[path]);
-    if (path === '/graphql') return index([{ name: 'one', pulls }]);
-    const of = path.match(/pulls\/(\d+)\/commits$/)?.[1];
-    return Response.json(of ? Array.from({ length: commits }, (_, i) => ({ sha: `${of}-${i}` })) : []);
+    if (path !== '/graphql') return Response.json([]);
+    return body?.includes('query PullDetails') ? detailed(body, pages, commits) : index([{ name: 'one', pulls }]);
   });
 }
 
-/** The requests made for the details of pull requests. */
-const details = (get: ReturnType<typeof github>) => get.mock.calls.filter(([url]) => !url.endsWith('/graphql')).length;
+/** The requests made for the details of pull requests: those about several of them, then those of statuses. */
+const details = (get: ReturnType<typeof github>) =>
+  get.mock.calls.filter(([url, { body }]) => !url.endsWith('/graphql') || body?.includes('query PullDetails')).length;
+
+/** The numbers of the pull requests whose details were asked for. */
+const askedFor = (get: ReturnType<typeof github>) =>
+  get.mock.calls.flatMap(([, { body }]) => {
+    if (!body?.includes('query PullDetails')) return [];
+    const { variables } = JSON.parse(body) as { variables: Record<string, string | number> };
+    return Object.entries(variables).flatMap(([name, value]) => (name.startsWith('n') ? [value] : []));
+  });
 
 const NOW = Date.parse('2026-12-29T22:00:00Z');
 
-test('reads a long first history in calls of 10 pull request details, missing nothing, then stops', async () => {
+test('reads a long first history in calls of 7 requests for details, missing nothing, then stops', async () => {
   const pages: Record<string, unknown> = {};
   for (let pull = 1; pull <= 12; pull++)
     for (let commit = 0; commit < 50; commit++)
@@ -108,7 +165,7 @@ test('reads a long first history in calls of 10 pull request details, missing no
   while (more) {
     const before = details(get);
     ({ more } = await syncWaits('key', get, store, NOW + calls++));
-    expect(details(get) - before).toBeLessThanOrEqual(10);
+    expect(details(get) - before).toBeLessThanOrEqual(7);
     expect(calls).toBeLessThan(150);
   }
   expect(facts()).toHaveLength(600);
@@ -165,9 +222,13 @@ test('keeps the order of the commits, and tells the current list after a push ba
 
 test('reads the other repositories when GitHub refuses one, then says so', async () => {
   const repositories = ['refused', 'one'].map((name) => ({ name, pulls: [{ number: 1 }] }));
-  const get: GitHubFetch = async (url) => {
+  const pages = Object.fromEntries(
+    repositories.map(({ name }) => [`/repos/owner/${name}/commits/1-0/statuses`, [status(1, '20:00:00', 'Checking')]]),
+  );
+  const get: GitHubFetch = async (url, { body }) => {
     if (url.includes('owner/refused')) return new Response(null, { status: 403 });
-    return url.endsWith('/graphql') ? index(repositories) : Response.json([]);
+    if (!url.endsWith('/graphql')) return Response.json([]);
+    return body?.includes('query PullDetails') ? detailed(body, pages, 1) : index(repositories);
   };
   const { store, syncs } = memory();
   expect(await syncWaits('key', get, store, NOW)).toMatchObject({ more: false, refused: true });
@@ -193,14 +254,18 @@ test('stores when an open pull request was closed, opened again or force pushed'
 test('does not let refused repositories use up every call', async () => {
   const names = [...Array.from({ length: 45 }, (_, i) => `refused${i}`), 'one'];
   const repositories = names.map((name) => ({ name, pulls: [{ number: 1 }] }));
-  const get: GitHubFetch = async (url) => {
+  const pages = Object.fromEntries(
+    repositories.map(({ name }) => [`/repos/owner/${name}/commits/1-0/statuses`, [status(1, '20:00:00', 'Checking')]]),
+  );
+  const get: GitHubFetch = async (url, { body }) => {
     if (url.includes('owner/refused')) return new Response(null, { status: 403 });
-    return url.endsWith('/graphql') ? index(repositories) : Response.json([]);
+    if (!url.endsWith('/graphql')) return Response.json([]);
+    return body?.includes('query PullDetails') ? detailed(body, pages, 1) : index(repositories);
   };
   const { store, syncs } = memory();
   let answer = await syncWaits('key', get, store, NOW);
   expect(answer.more).toBe(true);
-  for (let call = 1; answer.more && call < 8; call++) answer = await syncWaits('key', get, store, NOW + call);
+  for (let call = 1; answer.more && call < 20; call++) answer = await syncWaits('key', get, store, NOW + call);
   expect(answer).toMatchObject({ more: false, refused: true });
   expect(syncs.get(45)).toMatchObject({ completedAt: expect.any(Number) });
 });
@@ -234,7 +299,7 @@ test('reads a pull request again when the gate has a new status on it, which doe
   const get = github(0, 1, pages, [{ number: 1 }, { number: 2, gate: `${day}22:08:00Z` }]);
   await syncWaits('key', get, store, NOW + 600_000);
   expect(facts().map(({ githubId, kind }) => [githubId, kind])).toEqual([[5, 'waiting']]);
-  expect(get.mock.calls.filter(([url]) => url.includes('/pulls/1/'))).toEqual([]);
+  expect(askedFor(get)).toEqual([2]);
 });
 
 test('reads every open pull request when GitHub leaves something out of the list', async () => {
@@ -248,7 +313,7 @@ test('reads every open pull request when GitHub leaves something out of the list
     return Response.json({ ...((await response.json()) as object), errors: [{ type: 'FORBIDDEN' }] });
   });
   await syncWaits('key', get, store, NOW + 600_000);
-  expect(details(get)).toBe(3);
+  expect(askedFor(get)).toEqual([1]);
 });
 
 test('follows the pages of a long list of pull requests, and stops at what was already read', async () => {
@@ -279,9 +344,10 @@ test('reads a pull request when GitHub leaves something out of a following page 
   await syncWaits('key', github(0, 0), store, NOW);
   const asked: string[] = [];
   const get: GitHubFetch = async (url, { body }) => {
-    if (!url.endsWith('/graphql')) {
-      asked.push(url);
-      return Response.json([]);
+    if (!url.endsWith('/graphql')) return Response.json([]);
+    if (body?.includes('query PullDetails')) {
+      asked.push(body);
+      return detailed(body, {});
     }
     if (JSON.parse(body as string).query.startsWith('query MorePulls'))
       return Response.json({ data: { node: { pulls: list([pullNode({ number: 1 })]) } }, errors: [{}] });
@@ -292,5 +358,48 @@ test('reads a pull request when GitHub leaves something out of a following page 
     return Response.json(answer);
   };
   await syncWaits('key', get, store, NOW + 600_000);
-  expect(asked.filter((url) => url.includes('/pulls/1/'))).not.toEqual([]);
+  expect(asked.map((body) => JSON.parse(body).variables.n0)).toEqual([1]);
+});
+
+test('reads the statuses only of the commits that have a new one of the gate', async () => {
+  const at = (sha: string, time: string) => ({
+    [`/repos/owner/one/commits/${sha}/statuses`]: [status(1, time, 'Checking')],
+  });
+  const { store } = memory();
+  await syncWaits('key', github(1, 3, { ...at('1-0', '20:00:00') }), store, NOW);
+  const pages = { ...at('1-0', '20:00:00'), ...at('1-2', '22:08:00') };
+  const get = github(0, 3, pages, [{ number: 1, updatedAt: `${day}22:08:00Z` }]);
+  await syncWaits('key', get, store, NOW + 600_000);
+  const read = get.mock.calls.flatMap(([url]) => url.match(/commits\/([^/]+)\/statuses/)?.[1] ?? []);
+  // The head, and any commit with a newer status: here they are the same.
+  expect(read).toEqual(['1-2']);
+});
+
+test('asks for the details of ten pull requests in one request', async () => {
+  const get = github(25, 0);
+  const { store } = memory();
+  expect(await syncWaits('key', get, store, NOW)).toMatchObject({ more: false });
+  expect(details(get)).toBe(3);
+  expect(askedFor(get)).toHaveLength(25);
+});
+
+test('reads every status when GitHub leaves something out of the details', async () => {
+  const { store } = memory();
+  await syncWaits('key', github(0, 0), store, NOW);
+  const get = github(0, 3, {}, [{ number: 1, updatedAt: `${day}22:08:00Z` }]);
+  const whole = get.getMockImplementation() as GitHubFetch;
+  get.mockImplementation(async (url, init) => {
+    const response = await whole(url, init);
+    if (!init.body?.includes('query PullDetails')) return response;
+    return Response.json({ ...((await response.json()) as object), errors: [{ type: 'FORBIDDEN' }] });
+  });
+  await syncWaits('key', get, store, NOW + 600_000);
+  const read = get.mock.calls.flatMap(([url]) => url.match(/commits\/([^/]+)\/statuses/)?.[1] ?? []);
+  expect(read).toEqual(['1-0', '1-1', '1-2']);
+});
+
+test('says that a reading added something only when a fact is new', async () => {
+  const { store } = memory();
+  expect(await syncWaits('key', github(1, 0), store, NOW)).toMatchObject({ changed: true });
+  expect(await syncWaits('key', github(1, 0), store, NOW + 600_000)).toMatchObject({ changed: false });
 });

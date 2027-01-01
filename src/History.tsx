@@ -4,7 +4,8 @@ import { dayTime } from './time';
 import { Waits } from './Waits';
 import { readWaits } from './waits';
 
-type Data = { events: HistoryEvent[]; partial?: boolean; waits?: WaitStats; problem?: string };
+/** `reading`: what is new about approvals is still being read. */
+type Data = { events: HistoryEvent[]; partial?: boolean; waits?: WaitStats; problem?: string; reading?: boolean };
 
 const WHAT: Record<HistoryEvent['kind'], (item: string) => string> = {
   opened: (item) => `${item} opened`,
@@ -21,17 +22,24 @@ const WHAT: Record<HistoryEvent['kind'], (item: string) => string> = {
   approval_given: () => 'Approval given',
 };
 
-// The approvals come from what is stored: what is new is read first. A failure there does not hide the rest.
-const read: Read<Data> = async () => {
-  const waits = await readWaits();
+/**
+ * What is stored is shown without waiting, while what is new about approvals is read, which can take many calls. The
+ * history is then read again if something was added. A failure there does not hide the rest.
+ */
+export const readPage: Read<Data> = async (open, show) => {
+  const collecting = readWaits(open);
+  let history = await fetchHistory();
+  if (history === 'signed-out') return history;
+  show?.({ ...history, reading: true });
+  const waits = await collecting;
   if (waits === 'signed-out') return waits;
-  const history = await fetchHistory();
+  if (waits.changed && open()) history = await fetchHistory();
   return history === 'signed-out' ? history : { ...history, problem: waits.problem };
 };
 
 /** What changed lately in all projects. Nothing here lets the reader act. */
 export function History({ onSignedOut }: { onSignedOut: () => void }) {
-  const page = useReading(read, onSignedOut);
+  const page = useReading(readPage, onSignedOut);
   const { data, problem, busy, reload } = page;
 
   return (
@@ -54,6 +62,11 @@ export function History({ onSignedOut }: { onSignedOut: () => void }) {
         </p>
       ) : (
         <>
+          {data.reading && (
+            <p role="status" className="muted">
+              Checking for new approvals…
+            </p>
+          )}
           {data.partial && <p className="alert">Some events may be missing: there was too much to read.</p>}
           {data.problem && <p className="muted">{data.problem}</p>}
           {data.waits && <Waits {...data.waits} />}

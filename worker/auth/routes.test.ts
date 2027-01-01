@@ -110,6 +110,16 @@ describe('sign-in', () => {
     expect((await post(store, 'sign-in', await answer(change))).status).toBe(400);
   });
 
+  test.each([undefined, 5, ['device-1'], { toString: 1 }])('refuses the malformed passkey id %j', async (id) => {
+    const { store, answer } = await device();
+    expect((await post(store, 'sign-in', { ...(await answer()), id })).status).toBe(400);
+  });
+
+  test('names the passkey "Project Monitor" and ties it to the address alone', async () => {
+    const options = await (await post(memoryStore(), 'sign-in/options', {})).json();
+    expect(options).toMatchObject({ rpName: 'Project Monitor', rpId: 'monitor.test' });
+  });
+
   test('refuses a signature that does not match', async () => {
     const { store, answer } = await device();
     const [first, second] = [await answer(), await answer()];

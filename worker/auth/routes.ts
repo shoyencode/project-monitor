@@ -1,4 +1,3 @@
-import app from '../../app.json';
 import type { AuthStore, Purpose } from '../data/auth';
 import {
   checkAuthenticatorData,
@@ -10,6 +9,8 @@ import {
   verifySignature,
 } from './webauthn';
 
+/** The name a device shows next to the passkey. Devices are tied to the address (rpId), never to this name. */
+const PASSKEY_NAME = 'Project Monitor';
 const COOKIE = '__Host-session';
 const CHALLENGE_LIFE = 5 * 60_000;
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
@@ -56,7 +57,7 @@ async function checkSetupCode(code: unknown, setupCode: string | undefined) {
 async function newChallenge({ store, url }: Context, purpose: Purpose) {
   const challenge = random();
   await store.saveChallenge(challenge, purpose, Date.now() + CHALLENGE_LIFE);
-  return Response.json({ challenge, rpId: url.hostname, rpName: app.name });
+  return Response.json({ challenge, rpId: url.hostname, rpName: PASSKEY_NAME });
 }
 
 async function consumeChallenge({ store, url }: Context, body: Body, purpose: Purpose) {
@@ -88,7 +89,8 @@ const actions: Record<string, (context: Context, body: Body) => Promise<Response
 
   async 'sign-in'(context, body) {
     await consumeChallenge(context, body, 'sign-in');
-    const passkey = await context.store.findPasskey(String(body.id));
+    if (typeof body.id !== 'string') throw new Refused();
+    const passkey = await context.store.findPasskey(body.id);
     if (!passkey) throw new Refused('This passkey is not registered here. Set up this device first.', 401);
     const data = await checkAuthenticatorData(body.authenticatorData, context.url.hostname);
     await verifySignature(passkey, data, body.clientDataJSON, body.signature);

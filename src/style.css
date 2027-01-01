@@ -631,6 +631,11 @@ h2 {
   flex-basis: 100%;
 }
 
+/* Two selects share a phone's width: their longest choice must stay whole. */
+.board .filters select {
+  padding: 0 var(--space-1);
+}
+
 .summary {
   display: flex;
   flex-wrap: wrap;

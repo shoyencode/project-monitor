@@ -33,8 +33,18 @@ export const readPage: Read<Data> = async (open, show) => {
   show?.({ ...history, reading: true });
   const waits = await collecting;
   if (waits === 'signed-out') return waits;
-  if (waits.changed && open()) history = await fetchHistory();
-  return history === 'signed-out' ? history : { ...history, problem: waits.problem };
+  let { problem } = waits;
+  if (waits.changed && open()) {
+    try {
+      const again = await fetchHistory();
+      if (again === 'signed-out') return again;
+      history = again;
+    } catch (error) {
+      // What was first read stays, and nothing says that it is still being checked.
+      problem = `The history could not be read again. ${(error as Error).message}`;
+    }
+  }
+  return { ...history, problem };
 };
 
 /** What changed lately in all projects. Nothing here lets the reader act. */

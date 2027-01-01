@@ -42,6 +42,8 @@ const EVENTS: Record<string, Fact['kind']> = {
   HeadRefForcePushedEvent: 'force_pushed',
 };
 
+const ORDER: Partial<Record<Fact['kind'], number>> = { closed: 1, reopened: 2, force_pushed: 3 };
+
 class OutOfRequests extends Error {}
 
 /** The requests for details of one call, all counted together. */
@@ -54,18 +56,22 @@ function budget(key: string, get: GitHubFetch) {
   return {
     left: () => left,
     spend,
-    /** Follows the "next" links of GitHub. */
+    /**
+     * Follows the "next" links of GitHub. Only the first page can be refused: a list begun is read to its end, even
+     * over the budget, so that the next call does not start the same list again without end.
+     */
     list: async <Item>(path: string) => {
       const items: Item[] = [];
       let url: string | undefined = `${API}${path}`;
+      spend();
       while (url) {
-        spend();
         const response: Response = await request(url, key, get);
         if (!response.ok) throw new GitHubError(response.status);
         items.push(...((await response.json()) as Item[]));
         const next: string | undefined = response.headers.get('link')?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
         // The key is only ever sent to GitHub.
         url = next?.startsWith(`${API}/`) ? next : undefined;
+        if (url) left--;
       }
       return items;
     },
@@ -92,10 +98,11 @@ async function known(
   batch: Batch,
 ) {
   const fact = { repoId: repository.id, number: pull.number };
-  // GitHub gives no number to these events: their time tells them apart.
+  // GitHub gives no number to these events. It dates them to the second, so the kind is added to the time to keep
+  // two of the same second apart, in the order they can happen.
   const event = (kind: Fact['kind'], time: string): Fact => {
     const at = Date.parse(time);
-    return { ...fact, source: 'pull', githubId: at, sha: null, kind, at };
+    return { ...fact, source: 'pull', githubId: at + (ORDER[kind] ?? 0), sha: null, kind, at };
   };
   batch.facts.push(event('opened', pull.createdAt));
   if (pull.closedAt) batch.facts.push(event(pull.mergedAt ? 'merged' : 'closed', pull.closedAt));
@@ -138,9 +145,10 @@ async function readStatuses(repository: Repository, found: Known[], sync: RepoSy
     const from = fact.number === sync.nextNumber ? sync.nextCommit : 0;
     return shas.flatMap((sha, place) => (place >= from && due[place] ? [{ ...fact, sha, place }] : []));
   });
-  const next = wanted[rest.left()];
+  const room = Math.max(0, rest.left());
+  const next = wanted[room];
   await Promise.all(
-    wanted.slice(0, rest.left()).map(async ({ repoId, number, sha }) => {
+    wanted.slice(0, room).map(async ({ repoId, number, sha }) => {
       const path = `/repos/${repository.full_name}/commits/${sha}/statuses?per_page=100`;
       const statuses = await rest.list<Status>(path);
       batch.facts.push(
@@ -218,9 +226,19 @@ export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore,
           sync.nextNumber = first.number;
           rest.spend();
           const { details, partial } = await readDetails(repository, chunk, key, get);
-          const found: Known[] = [];
-          for (const [i, pull] of chunk.entries())
-            found.push(await known(repository, pull, details[i] as Details, newer, partial, now, rest, batch));
+          let found: Known[] = [];
+          for (const [i, pull] of chunk.entries()) {
+            const detail = details[i] as Details;
+            // Listing many commits takes requests of its own: what comes before is read first, and the mark moved
+            // here, so that no call spends its whole budget on lists.
+            if (detail.commits.pageInfo.hasNextPage) {
+              await readStatuses(repository, found, sync, rest, batch);
+              found = [];
+              if (pull.number !== sync.nextNumber) sync.nextCommit = 0;
+              sync.nextNumber = pull.number;
+            }
+            found.push(await known(repository, pull, detail, newer, partial, now, rest, batch));
+          }
           await readStatuses(repository, found, sync, rest, batch);
         }
         batch.syncs.push({ ...sync, completedAt: startedAt, startedAt: null, nextNumber: 0, nextCommit: 0 });

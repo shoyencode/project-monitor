@@ -403,3 +403,77 @@ test('says that a reading added something only when a fact is new', async () => 
   expect(await syncWaits('key', github(1, 0), store, NOW)).toMatchObject({ changed: true });
   expect(await syncWaits('key', github(1, 0), store, NOW + 600_000)).toMatchObject({ changed: false });
 });
+
+test('always moves forward through pull requests with more commits than one answer holds', async () => {
+  const pages: Record<string, unknown> = {};
+  for (const number of [1, 2])
+    for (let commit = 0; commit < 12; commit++)
+      pages[`/repos/owner/one/commits/${number}-${commit}/statuses`] = [status(number * 100 + commit, '20:00:00', 'x')];
+  const whole = github(2, 0, pages);
+  const get: GitHubFetch = async (url, init) => {
+    const listed = url.match(/pulls\/(\d+)\/commits\?per_page=100(&page=(\d))?$/);
+    if (listed) {
+      // Three pages of four commits, as GitHub would link them.
+      const [, number, , page = '1'] = listed;
+      const shas = Array.from({ length: 4 }, (_, i) => ({ sha: `${number}-${(Number(page) - 1) * 4 + i}` }));
+      const next = `<${API}/repos/owner/one/pulls/${number}/commits?per_page=100&page=${Number(page) + 1}>; rel="next"`;
+      return Response.json(shas, { headers: page === '3' ? {} : { link: next } });
+    }
+    const response = await whole(url, init);
+    if (!init.body?.includes('query PullDetails')) return response;
+    const answer = (await response.json()) as { data: Record<string, { pullRequest: { commits: object } }> };
+    for (const { pullRequest } of Object.values(answer.data))
+      Object.assign(pullRequest.commits, { pageInfo: { hasNextPage: true } });
+    return Response.json(answer);
+  };
+  const { store, facts } = memory();
+  let calls = 0;
+  let more = true;
+  while (more) {
+    ({ more } = await syncWaits('key', get, store, NOW + calls++));
+    expect(calls).toBeLessThan(30);
+  }
+  expect(facts()).toHaveLength(24);
+});
+
+test('reads every page of the statuses of a commit, even as the last request of a call', async () => {
+  const pages: Record<string, unknown> = {};
+  for (let commit = 0; commit < 7; commit++)
+    pages[`/repos/owner/one/commits/1-${commit}/statuses`] = [status(commit + 1, '20:00:00', 'x')];
+  const whole = github(1, 7, pages);
+  const link = `<${API}/repos/owner/one/commits/1-2/statuses?per_page=100&page=2>; rel="next"`;
+  const get: GitHubFetch = async (url, init) => {
+    if (url.endsWith('1-2/statuses?per_page=100&page=2')) return Response.json([status(99, '20:01:00', 'x')]);
+    if (url.includes('commits/1-2/statuses'))
+      return Response.json(pages['/repos/owner/one/commits/1-2/statuses'], { headers: { link } });
+    return whole(url, init);
+  };
+  const { store, facts } = memory();
+  let calls = 0;
+  let more = true;
+  while (more) {
+    ({ more } = await syncWaits('key', get, store, NOW + calls++));
+    expect(calls).toBeLessThan(10);
+  }
+  expect(facts().map(({ githubId }) => githubId)).toContain(99);
+  expect(facts()).toHaveLength(8);
+});
+
+test('keeps a closing and a reopening of the same second', async () => {
+  const at = `${day}20:01:00Z`;
+  const pages = {
+    '/repos/owner/one/issues/1/events': [
+      { event: 'closed', created_at: at },
+      { event: 'reopened', created_at: at },
+      { event: 'head_ref_force_pushed', created_at: at },
+    ],
+  };
+  const { store, pulls } = memory();
+  await syncWaits('key', github(1, 0, pages), store, NOW);
+  const kept = pulls().filter((fact) => fact.at === Date.parse(at));
+  expect(kept.sort((a, b) => a.githubId - b.githubId).map(({ kind }) => kind)).toEqual([
+    'closed',
+    'reopened',
+    'force_pushed',
+  ]);
+});

@@ -31,10 +31,26 @@ function der(raw: Uint8Array) {
   return new Uint8Array([0x30, body.length, ...body]);
 }
 
+/** The two signatures a device may use: ES256 on phones and Macs, RS256 for Windows Hello. */
+const signatures = {
+  ES256: {
+    number: -7,
+    key: { name: 'ECDSA', namedCurve: 'P-256' },
+    signing: { name: 'ECDSA', hash: 'SHA-256' },
+    sent: der,
+  },
+  RS256: {
+    number: -257,
+    key: { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    signing: { name: 'RSASSA-PKCS1-v1_5' },
+    sent: (signature: Uint8Array) => signature,
+  },
+};
+
 /** A registered device that can answer a sign-in, rightly or wrongly. */
-async function device() {
-  const algorithm = { name: 'ECDSA', namedCurve: 'P-256' };
-  const keys = (await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify'])) as CryptoKeyPair;
+async function device(type: keyof typeof signatures = 'ES256') {
+  const { number, key, signing, sent } = signatures[type];
+  const keys = (await crypto.subtle.generateKey(key, true, ['sign', 'verify'])) as CryptoKeyPair;
   const publicKey = toBase64Url(new Uint8Array((await crypto.subtle.exportKey('spki', keys.publicKey)) as ArrayBuffer));
   const store = memoryStore();
   const challenge = await challengeFrom(await post(store, 'register/options', { code }));
@@ -42,7 +58,7 @@ async function device() {
     code,
     id: 'device-1',
     publicKey,
-    algorithm: -7,
+    algorithm: number,
     authenticatorData: toBase64Url(await authenticatorData()),
     clientDataJSON: text(JSON.stringify({ type: 'webauthn.create', challenge, origin })),
   });
@@ -53,12 +69,12 @@ async function device() {
     const client = JSON.stringify({ type: 'webauthn.get', challenge: issued, origin, ...change });
     const data = await authenticatorData(change.rpId, change.flags);
     const signed = new Uint8Array([...data, ...(await sha256(client))]);
-    const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.privateKey, signed);
+    const signature = await crypto.subtle.sign(signing, keys.privateKey, signed);
     return {
       id: 'device-1',
       clientDataJSON: text(client),
       authenticatorData: toBase64Url(data),
-      signature: toBase64Url(der(new Uint8Array(signature))),
+      signature: toBase64Url(sent(new Uint8Array(signature))),
     };
   }
   return { store, answer, registered };
@@ -98,6 +114,14 @@ describe('sign-in', () => {
     expect((await unknown()).status).toBe(404);
     await respond(new Request(`${origin}/api/auth/sign-out`, { method: 'POST', headers }), store);
     expect((await unknown()).status).toBe(401);
+  });
+
+  test('accepts the RS256 signature of Windows Hello, and only a matching one', async () => {
+    const { store, answer, registered } = await device('RS256');
+    expect(registered.status).toBe(200);
+    const [first, second] = [await answer(), await answer()];
+    expect((await post(store, 'sign-in', { ...first, signature: second.signature })).status).toBe(400);
+    expect((await post(store, 'sign-in', await answer())).status).toBe(200);
   });
 
   test.each([

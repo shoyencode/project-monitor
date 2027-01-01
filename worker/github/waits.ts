@@ -4,7 +4,7 @@
  * One call stays within the free Cloudflare plan and says whether to call again.
  */
 import type { Commits, Fact, RepoSync, WaitStore } from '../data/waits';
-import { API, GitHubError, type GitHubFetch } from './projects';
+import { API, GitHubError, type GitHubFetch, request } from './projects';
 import { changedPulls, type Pull, type Repository, readIndex } from './wait-pulls';
 
 /**
@@ -51,14 +51,7 @@ function reader(key: string, get: GitHubFetch) {
     let url: string | undefined = `${API}${path}`;
     while (url) {
       if (requests++ === MAX_DETAILS) throw new OutOfRequests();
-      const response: Response = await get(url, {
-        headers: {
-          accept: 'application/vnd.github+json',
-          authorization: `Bearer ${key}`,
-          'user-agent': 'project-monitor',
-          'x-github-api-version': '2026-03-10',
-        },
-      });
+      const response: Response = await request(url, key, get);
       if (!response.ok) throw new GitHubError(response.status);
       const page = (await response.json()) as Item[];
       items.push(...page);

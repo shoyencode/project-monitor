@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { dayTime } from './time';
 
 /** A page reads itself again this long after its last reading, as long as it is visible. */
 const EVERY = 5 * 60_000;
 
 const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
-const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /**
  * One reading of a page. `open` says whether the page is still there. `show` is given while nothing is on screen
@@ -84,7 +84,7 @@ export function Updated({ at, busy, problem, reload }: ReturnType<typeof useRead
   return (
     <div className="updated">
       <p className="muted">
-        Updated at <time dateTime={read.toISOString()}>{(today ? clock : day).format(read)}</time>
+        Updated at <time dateTime={read.toISOString()}>{(today ? clock : dayTime).format(read)}</time>
       </p>
       {/* Not `disabled`: the button would lose the keyboard focus. A second reading is refused anyway. */}
       <button type="button" aria-disabled={busy} onClick={reload}>

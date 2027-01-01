@@ -1,11 +1,10 @@
 import { fetchHistory, type HistoryEvent, type WaitStats } from './projects';
 import { type Read, Updated, useReading } from './reading';
+import { dayTime } from './time';
 import { Waits } from './Waits';
 import { readWaits } from './waits';
 
 type Data = { events: HistoryEvent[]; partial?: boolean; waits?: WaitStats; problem?: string };
-
-const time = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 const WHAT: Record<HistoryEvent['kind'], (item: string) => string> = {
   opened: (item) => `${item} opened`,
@@ -74,7 +73,7 @@ export function History({ onSignedOut }: { onSignedOut: () => void }) {
                     <span>{project}</span>
                     <span>{WHAT[kind](type === 'pull' ? 'Pull request' : 'Issue')}</span>
                     <time className="muted" dateTime={at}>
-                      {time.format(new Date(at))}
+                      {dayTime.format(new Date(at))}
                     </time>
                   </p>
                 </li>

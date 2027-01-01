@@ -1,8 +1,7 @@
+import { dayTime } from './time';
 import { progress, syncWaits, type Wait } from './waits';
 
 export type Waits = { waits: Wait[]; reading: boolean; problem?: string };
-
-const time = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /**
  * Reads the approval waits, over as many calls as it takes. With `show`, each answer is shown as it comes. A
@@ -44,7 +43,7 @@ export function Waiting({ waits, reading, problem }: Waits) {
               <span className="muted">
                 {since ? (
                   <>
-                    since <time dateTime={since}>{time.format(new Date(since))}</time>
+                    since <time dateTime={since}>{dayTime.format(new Date(since))}</time>
                   </>
                 ) : (
                   'start unknown'

@@ -14,5 +14,5 @@ Outline validated by the owner. It only changes with their agreement.
 10. Data: GitHub stays the reference. A Cloudflare database keeps the history.
 11. Design: modern, dark and light, accessible, prepared in Claude Design.
 12. Language of the interface: English.
-13. Hosting and repository: free Cloudflare plan, private repository.
+13. Hosting and repository: free Cloudflare plan, public repository.
 14. First missions: visual direction, sign-in, reading GitHub, then the home dashboard.

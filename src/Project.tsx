@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { Pager, usePageSize } from './Pager';
 import { fetchProject, type Item, type ProjectDetail } from './projects';
 import { Updated, useReading } from './reading';
 
@@ -14,7 +15,6 @@ const STATUSES: Record<Item['status'], { symbol: string; tone: string }> = {
   Closed: { symbol: '✕', tone: 'todo' },
 };
 const TYPES = { issue: 'Issue', pull: 'Pull request' };
-const BATCH = 50;
 
 export function Project({ name, onSignedOut }: { name: string; onSignedOut: () => void }) {
   const page = useReading(
@@ -25,10 +25,6 @@ export function Project({ name, onSignedOut }: { name: string; onSignedOut: () =
 
   return (
     <>
-      <p className="links">
-        <a href="#/">All projects</a>
-        {data && <a href={data.url}>Open on GitHub</a>}
-      </p>
       <Updated {...page} />
       {!data && problem && !busy ? (
         <div className="card notice" role="alert">
@@ -59,7 +55,8 @@ function Items({ project }: { project: ProjectDetail }) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
-  const [shown, setShown] = useState(BATCH);
+  const [chosenPage, setPage] = useState(0);
+  const size = usePageSize(12, 7);
 
   const words = search.trim().toLowerCase().split(/\s+/);
   const matching = items.filter(
@@ -69,10 +66,15 @@ function Items({ project }: { project: ProjectDetail }) {
       words.every((word) => `#${item.number} ${item.title}`.toLowerCase().includes(word)),
   );
   const present = statusChoices(items, status);
-  /** A new search or filter starts again from the first items. */
+  const pages = Math.max(1, Math.ceil(matching.length / size));
+  // A new reading can leave fewer pages than the one shown.
+  const page = Math.min(chosenPage, pages - 1);
+  const first = page * size;
+  const lines = matching.slice(first, first + size);
+  /** A new search or filter starts again from the first page. */
   const change = (set: (value: string) => void) => (event: { target: { value: string } }) => {
     set(event.target.value);
-    setShown(BATCH);
+    setPage(0);
   };
 
   return (
@@ -86,6 +88,7 @@ function Items({ project }: { project: ProjectDetail }) {
         <div className="card notice">
           <h2>{pullsHidden ? 'No issues yet' : 'No issues or pull requests yet'}</h2>
           <p className="muted">They appear here as soon as GitHub has some.</p>
+          <a href={project.url}>Open on GitHub</a>
         </div>
       ) : (
         <>
@@ -112,10 +115,16 @@ function Items({ project }: { project: ProjectDetail }) {
               </select>
             </label>
           </search>
-          <p role="status" className="muted">
-            {matching.length} of {items.length}
-            {more && `. Only the latest ${items.length} are listed here: GitHub has older ones.`}
-          </p>
+          <div className="summary">
+            {/* Read out when the page of lines changes. */}
+            <p role="status" className="muted">
+              {matching.length > 0 && `${first + 1}–${first + lines.length} of `}
+              {matching.length}
+              {matching.length < items.length && ` matching, ${items.length} in all`}
+              {more && `. Only the latest ${items.length} are listed here: GitHub has older ones.`}
+            </p>
+            <a href={project.url}>Open on GitHub</a>
+          </div>
           {matching.length === 0 ? (
             <div className="card notice">
               <h2>Nothing matches</h2>
@@ -131,28 +140,32 @@ function Items({ project }: { project: ProjectDetail }) {
               </button>
             </div>
           ) : (
-            <ul className="items">
-              {matching.slice(0, shown).map((item) => (
-                <li key={item.number} className="card">
-                  <a href={item.url}>
-                    #{item.number} {item.title}
-                  </a>
-                  <p className="meta">
-                    <span className={`state ${STATUSES[item.status].tone}`}>
-                      <span aria-hidden="true">{STATUSES[item.status].symbol}</span>
-                      <span>{item.status}</span>
-                    </span>
-                    <span className="muted">{TYPES[item.type]}</span>
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <div className="card rows">
+              {/* Each line says its status and type: these names are for the eye. */}
+              <div className="columns line" aria-hidden="true">
+                <span>Title</span>
+                <span>Status</span>
+                <span>Type</span>
+              </div>
+              <ul>
+                {lines.map((item) => (
+                  <li key={item.number} className="line">
+                    <a href={item.url} title={item.title}>
+                      #{item.number} {item.title}
+                    </a>
+                    <p className="meta">
+                      <span className={`state ${STATUSES[item.status].tone}`}>
+                        <span aria-hidden="true">{STATUSES[item.status].symbol}</span>
+                        <span>{item.status}</span>
+                      </span>
+                      <span className="muted">{TYPES[item.type]}</span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
-          {matching.length > shown && (
-            <button type="button" className="more" onClick={() => setShown(shown + BATCH)}>
-              Show more
-            </button>
-          )}
+          <Pager page={page} pages={pages} onPage={setPage} />
         </>
       )}
     </>

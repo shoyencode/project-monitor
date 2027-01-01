@@ -152,19 +152,48 @@ test('A project is only shown to a signed-in device', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Set up this device' })).toBeVisible();
 });
 
-test('A project with many issues shows them 50 at a time', async ({ page }) => {
+test('A project with many issues shows them a page at a time', async ({ page, isMobile }) => {
   await signIn(page);
-  const items = Array.from({ length: 120 }, (_, index) => item(index + 1));
+  const items = Array.from({ length: 30 }, (_, index) => item(index + 1));
   await page.route(PROJECT, (route) =>
     route.fulfill({ json: { name: 'alpha', url: 'https://github.com/owner/alpha', items } }),
   );
   await openProject(page);
-  await expect(page.getByRole('listitem')).toHaveCount(50);
-  await page.getByRole('button', { name: 'Show more' }).click();
-  await expect(page.getByRole('listitem')).toHaveCount(100);
-  await page.getByRole('button', { name: 'Show more' }).click();
-  await expect(page.getByRole('listitem')).toHaveCount(120);
-  await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+  const size = isMobile ? 7 : 12;
+  const newer = page.getByRole('button', { name: 'Newer' });
+  const older = page.getByRole('button', { name: 'Older' });
+  const said = (first: number, last: number) => page.getByRole('status').filter({ hasText: `${first}–${last} of 30` });
+  const shows = async (first: number) => {
+    const last = Math.min(first + size - 1, items.length);
+    await expect(said(first, last)).toBeVisible();
+    await expect(page.getByRole('listitem')).toHaveText(
+      items.slice(first - 1, last).map(({ number }) => new RegExp(`#${number} Item ${number}(?!\\d)`)),
+    );
+  };
+  await shows(1);
+  await expect(newer).toHaveAttribute('aria-disabled', 'true');
+
+  // Every item is reached with the keyboard, and the focus stays on the button.
+  await older.focus();
+  for (let first = 1 + size; first <= items.length; first += size) {
+    await page.keyboard.press('Enter');
+    await shows(first);
+    await expect(older).toBeFocused();
+  }
+  await expect(older).toHaveAttribute('aria-disabled', 'true');
+  await newer.click();
+  const pages = Math.ceil(items.length / size);
+  await shows((pages - 2) * size + 1);
+
+  // A new search or filter starts again from the first page.
+  await page.getByRole('searchbox', { name: 'Search' }).fill('item');
+  await shows(1);
+  await older.click();
+  await page.getByRole('combobox', { name: 'Type' }).selectOption('Issues');
+  await shows(1);
+  await older.click();
+  await page.getByRole('combobox', { name: 'Status' }).selectOption('To do');
+  await shows(1);
 });
 
 test('A project page is accessible in light and dark and fits the screen', async ({ page }) => {

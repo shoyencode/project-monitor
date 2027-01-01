@@ -28,8 +28,9 @@ Mockups (Claude Design, private to the owner, invented data): https://claude.ai/
 - Approval list, "Waiting for your approval" with their number: each pull request that waits, with its link and since
   when ("start unknown" if that is not known, and "checks not looked at" when they were not). Under it, one sentence
   while it is being read, when it could not be read, or when nothing waits.
-- Project page: "All projects", a search field with type and status filters, then one card per issue or pull request
-  with its link, status and type. 50 at a time.
+- Project page: one top bar (the project's name, "All projects", "Sign out", when it was read and "Refresh"), the search
+  and the type and status filters, which lines are shown and "Open on GitHub", then one line per issue or pull request
+  with its link, status and type. By pages, with "Newer" and "Older": 12 lines on a wide screen, 7 below `62rem`.
 - History: "All projects", then one card per event, newest first: the issue or pull request with its link, then the
   project, what happened and when. Reached from the "History" link of the dashboard.
 - Approval statistics, "Approval waits", one card above the events: the number, median and longest of the waits that

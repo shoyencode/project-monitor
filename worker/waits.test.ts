@@ -43,14 +43,10 @@ const waiting = (id: number) => ({
   creator: { login: 'github-actions[bot]' },
 });
 
-/** A repository with many open pull requests, the head of each waiting for approval. */
-function fixture() {
-  const issues = Array.from({ length: COUNT }, (_, i) => ({
-    number: i + 1,
-    updated_at: '2026-12-29T20:00:00Z',
-    closed_at: null,
-    pull_request: {},
-  }));
+/** A repository with `count` open pull requests, the head of each waiting for approval. */
+function fixture(count = COUNT) {
+  const numbers = Array.from({ length: count }, (_, i) => i + 1);
+  const commits = (number: number) => Array.from({ length: COMMITS }, (_, i) => `${number}-${i}`);
   const repository = {
     id: 7,
     name: 'one',
@@ -58,22 +54,23 @@ function fixture() {
     html_url: 'https://github.com/owner/one',
     topics: ['agent-team'],
   };
-  return { key: 'key', repositories: [{ ...repository, owner: { login: 'owner' } }], issues: { 'owner/one': issues } };
+  return {
+    key: 'key',
+    repositories: [{ ...repository, owner: { login: 'owner' } }],
+    issues: {},
+    approvals: {
+      'owner/one': numbers.map((number) => ({ number, closed_at: null, commits: commits(number), reviews: [] })),
+    },
+    statuses: Object.fromEntries(numbers.map((number) => [commits(number).at(-1) as string, [waiting(number)]])),
+  };
 }
 
 test('one call makes at most 50 database queries, the session check included, however much it reads', async () => {
   const { db, count } = database();
   const store = authStore(db);
   await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
-  const fake = fixtureFetch(fixture());
   const realFetch = globalThis.fetch;
-  // The fake GitHub of the tests has no commits: these pages add them, and a waiting status on each head.
-  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
-    const pull = url.match(/pulls\/(\d+)\/commits/)?.[1];
-    if (pull) return Response.json(Array.from({ length: COMMITS }, (_, i) => ({ sha: `${pull}-${i}` })));
-    const head = url.match(/commits\/(\d+)-4\/statuses/)?.[1];
-    return head ? Response.json([waiting(Number(head))]) : fake(url, init);
-  }) as typeof fetch;
+  globalThis.fetch = fixtureFetch(fixture()) as typeof fetch;
   try {
     const call = async () => {
       count.queries = 0;
@@ -118,14 +115,10 @@ test('waits stored for a project that is no longer followed are not listed, and 
   const { db } = database();
   const store = authStore(db);
   await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
-  const data = fixture();
-  data.issues['owner/one'].length = 1;
+  const data = fixture(1);
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
-    if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
-    if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
-    return fixtureFetch(data)(url, init);
-  }) as typeof fetch;
+  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) =>
+    fixtureFetch(data)(url, init)) as typeof fetch;
   const call = async () => {
     const request = new Request('https://example.test/api/waits/sync', {
       method: 'POST',
@@ -156,14 +149,12 @@ test('the tool stays listed with its waiting pull request, another repository wi
   const data = {
     key: 'key',
     repositories: names.map((name, id) => ({ ...one, id, name, full_name: `owner/${name}`, topics: [] })),
-    issues: Object.fromEntries(names.map((name) => [`owner/${name}`, fixture().issues['owner/one'].slice(0, 1)])),
+    issues: {},
+    approvals: Object.fromEntries(names.map((name) => [`owner/${name}`, fixture(1).approvals['owner/one']])),
+    statuses: fixture(1).statuses,
   };
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
-    if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
-    if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
-    return fixtureFetch(data)(url, init);
-  }) as typeof fetch;
+  globalThis.fetch = fixtureFetch(data) as typeof fetch;
   const ask = async (path: string, method: string) => {
     const headers = { origin: 'https://example.test', cookie: '__Host-session=token' };
     const request = new Request(`https://example.test${path}`, { method, headers });
@@ -184,13 +175,10 @@ test('a failure to read the tool is said, and the other waits are still listed',
   const { db } = database();
   const store = authStore(db);
   await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
-  const data = fixture();
-  data.issues['owner/one'].length = 1;
+  const data = fixture(1);
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string, init: { headers: Record<string, string>; body?: string }) => {
     if (String(init.body).includes('query ToolWaits')) return new Response(null, { status: 502 });
-    if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
-    if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
     return fixtureFetch(data)(url, init);
   }) as typeof fetch;
   try {
@@ -209,18 +197,12 @@ test('a pull request of the tool that both readings find is listed once, with th
   const { db } = database();
   const store = authStore(db);
   await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
-  const data = fixture();
-  data.issues['owner/one'].length = 1;
+  const data = fixture(1);
   const [repository] = data.repositories;
   Object.assign(repository as object, { name: 'projects-management', topics: [] });
   const found = { number: 1, autoMerge: '2026-12-29T21:00:00Z', head: 'head', committed: '2026-12-29T19:00:00Z' };
-  const fake = fixtureFetch({ ...data, pulls: { 'owner/one': [found] } });
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async (url: string, init: { headers: Record<string, string> }) => {
-    if (url.includes('/pulls/1/commits')) return Response.json([{ sha: 'head' }]);
-    if (url.includes('/commits/head/statuses')) return Response.json([waiting(1)]);
-    return fake(url, init);
-  }) as typeof fetch;
+  globalThis.fetch = fixtureFetch({ ...data, pulls: { 'owner/one': [found] } }) as typeof fetch;
   try {
     const request = new Request('https://example.test/api/waits/sync', {
       method: 'POST',
@@ -252,7 +234,7 @@ test('waits are listed oldest first, those without a start time last', async () 
   const realFetch = globalThis.fetch;
   globalThis.fetch = fixtureFetch({
     ...data,
-    issues: { 'owner/one': [] },
+    approvals: {},
     pulls: { 'owner/one': pulls },
   }) as typeof fetch;
   try {

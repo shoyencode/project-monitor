@@ -62,7 +62,7 @@ export function answerHistory(github: GitHubBindings, store?: WaitStore) {
 /** POST /api/waits/sync: reads what is new, then lists what waits for approval. Only call it for a session. */
 export function answerWaits(github: GitHubBindings, store: WaitStore) {
   return answer(github, async (key, get) => {
-    const { more, refused, repositories } = await syncWaits(key, get, store);
+    const { more, refused, repositories, changed } = await syncWaits(key, get, store);
     // Names are not stored: a repository the key no longer reads is not shown.
     const listed = new Map(repositories.map((repository) => [repository.id, repository]));
     const gated = (await store.readOpen()).flatMap((pull) => {
@@ -78,6 +78,6 @@ export function answerWaits(github: GitHubBindings, store: WaitStore) {
     // Oldest first, those without a time last.
     const at = ({ since }: { since: string | null }) => (since ? Date.parse(since) : Number.MAX_SAFE_INTEGER);
     const waits = [...gated, ...tool.waits.filter(({ url }) => !listedUrls.has(url))].sort((a, b) => at(a) - at(b));
-    return Response.json({ waits, more, refused, toolUnread: tool.unread });
+    return Response.json({ waits, more, refused, changed, toolUnread: tool.unread });
   });
 }

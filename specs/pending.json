@@ -4,5 +4,9 @@
   "More projects than a screen holds are all reached by scrolling down only",
   "A project line shows its first current issue and how many more there are",
   "A long name or title takes one line and is still read in full",
-  "The keyboard goes through the dashboard in the order on screen"
+  "The keyboard goes through the dashboard in the order on screen",
+  "A project page shows 12 items on a small PC screen without scrolling",
+  "A project page shows 7 items on a phone without scrolling",
+  "A project with many issues shows them a page at a time",
+  "Reading again keeps what is on screen, the filters and the keyboard position"
 ]

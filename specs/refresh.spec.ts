@@ -261,8 +261,9 @@ test('A hidden page reads nothing, and is read again when it comes back after 5 
   }
 });
 
-test('Reading again keeps what is on screen, the filters and the keyboard position', async ({ page }) => {
+test('Reading again keeps what is on screen, the filters and the keyboard position', async ({ page, isMobile }) => {
   await start(page);
+  const size = isMobile ? 7 : 12;
   const link = card(page).getByRole('link', { name: 'alpha', exact: true });
   await link.focus();
   const listed = await waits(page).getByRole('listitem').count();
@@ -310,19 +311,21 @@ test('Reading again keeps what is on screen, the filters and the keyboard positi
   await type.selectOption('issue');
   await status.selectOption('To do');
   await search.fill('item');
-  await page.getByRole('button', { name: 'Show more' }).click();
-  await expect(page.getByRole('listitem')).toHaveCount(100);
+  await page.getByRole('button', { name: 'Older' }).click();
+  const secondPage = page.getByRole('status').filter({ hasText: `${size + 1}–${2 * size} of 120` });
+  await expect(secondPage).toBeVisible();
   await search.focus();
-  answer.items = items.map((item) => (item.number === 1 ? { ...item, title: 'Item renamed' } : item));
+  answer.items = items.map((item) => (item.number === size + 1 ? { ...item, title: 'Item renamed' } : item));
   release = await hold(page, PROJECT);
   sent = requests(page);
   await page.clock.fastForward('05:05');
   await expect.poll(() => sent.count('/api/projects/alpha')).toBe(1);
-  await expect(page.getByRole('listitem')).toHaveCount(100);
+  await expect(page.getByRole('listitem')).toHaveCount(size);
   await expect(page.getByText(/Loading/)).toHaveCount(0);
   release();
   await expect(page.getByRole('link', { name: /Item renamed/ })).toBeVisible();
-  await expect(page.getByRole('listitem')).toHaveCount(100);
+  await expect(page.getByRole('listitem')).toHaveCount(size);
+  await expect(secondPage).toBeVisible();
   await expect(search).toHaveValue('item');
   await expect(type).toHaveValue('issue');
   await expect(status).toHaveValue('To do');
@@ -346,7 +349,8 @@ test('Reading again keeps what is on screen, the filters and the keyboard positi
     await expect(refresh(page), `after, ${address}`).toBeFocused();
   };
   await pressRefresh(PROJECT, '/api/projects/alpha');
-  await expect(page.getByRole('listitem')).toHaveCount(100);
+  await expect(page.getByRole('listitem')).toHaveCount(size);
+  await expect(secondPage).toBeVisible();
   await expect(search).toHaveValue('item');
   await expect(type).toHaveValue('issue');
   await expect(status).toHaveValue('To do');

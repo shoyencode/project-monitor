@@ -3,7 +3,15 @@ import { SERVER_PROBLEM } from './projects';
 /** What POST /api/waits/sync answers. */
 /** `since` is null when GitHub does not date the start of the wait. `unchecked`: its checks were not looked at. */
 export type Wait = { repository: string; number: number; url: string; since: string | null; unchecked?: boolean };
-type Answer = { waits: Wait[]; more: boolean; refused?: boolean; toolUnread?: boolean; error?: string };
+/** `changed`: this call stored something new. */
+type Answer = {
+  waits: Wait[];
+  more: boolean;
+  refused?: boolean;
+  changed?: boolean;
+  toolUnread?: boolean;
+  error?: string;
+};
 
 /** Fails with a sentence for the reader. */
 export async function syncWaits(): Promise<Answer | 'signed-out'> {
@@ -35,17 +43,25 @@ export function progress({ more, refused, toolUnread }: Pick<Answer, 'more' | 'r
   return { reading, problem };
 }
 
-/** Reads all that is new about approval waits, over as many calls as it takes. Says what went wrong, if anything. */
-export async function readWaits(): Promise<'signed-out' | { problem?: string }> {
+/**
+ * Reads all that is new about approval waits, over as many calls as it takes, while `open`. Says what went wrong, if
+ * anything, and whether something new was stored.
+ */
+export async function readWaits(
+  open: () => boolean = () => true,
+): Promise<'signed-out' | { problem?: string; changed: boolean }> {
+  let changed = false;
   try {
-    for (let call = 1; ; call++) {
+    for (let call = 1; open(); call++) {
       const answer = await syncWaits();
       if (answer === 'signed-out') return answer;
+      changed ||= !!answer.changed;
       const { reading, problem } = progress(answer, call);
-      if (!reading) return { problem };
+      if (!reading) return { problem, changed };
     }
+    return { changed };
   } catch (error) {
-    return { problem: `Approval waits could not be read. ${(error as Error).message}` };
+    return { problem: `Approval waits could not be read. ${(error as Error).message}`, changed };
   }
 }
 

@@ -21,10 +21,15 @@ Mockups (Claude Design, private to the owner, invented data): https://claude.ai/
 - Dashboard: the "Projects" heading and "Sign out", then the cards. A card holds the name, the state, the current work,
   a progress bar, the counts of issues done and left, and the issues finished per week as 8 small bars with their
   numbers, oldest first. Above the cards, the same for all projects together.
+- Approval list, "Waiting for your approval", first on the dashboard: one card per pull request that waits, with its
+  link and since when ("start unknown" if that is not known, and "checks not looked at" when they were not). Under it,
+  one sentence while it is being read, when it could not be read, or when nothing waits.
 - Project page: "All projects", a search field with type and status filters, then one card per issue or pull request
   with its link, status and type. 50 at a time.
 - History: "All projects", then one card per event, newest first: the issue or pull request with its link, then the
   project, what happened and when. Reached from the "History" link of the dashboard.
+- Approval statistics, "Approval waits", one card above the events: the number, median and longest of the waits that
+  ended in the last 30 days, or a sentence when none did, then what is not counted.
 - Loading shows the outline of the cards with a text. Empty and failed show one panel with a sentence; failed has
   "Try again".
 

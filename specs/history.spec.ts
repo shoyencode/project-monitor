@@ -159,3 +159,22 @@ test('The history is accessible in light and dark and fits the screen', async ({
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('The history shows its events while approval waits are still being read', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/waits/sync', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await signIn(page);
+  await openHistory(page);
+  await expect(page.getByRole('listitem')).toHaveCount(50);
+  await expect(page.getByRole('status')).toHaveText('Checking for new approvals…');
+  await checkAccessibility(page);
+  release();
+  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect(page.getByRole('listitem')).toHaveCount(50);
+});

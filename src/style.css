@@ -741,6 +741,8 @@ li.line:first-child {
   justify-content: flex-start;
   overflow: hidden;
   white-space: nowrap;
+  /* Smaller on a phone, so that the project, what happened and when usually fit whole. */
+  font-size: var(--text-small);
 }
 
 .line.event .meta span {
@@ -764,5 +766,9 @@ li.line:first-child {
   .columns.line.event,
   li.line.event {
     grid-template-columns: minmax(0, 1fr) 11rem 15rem 8rem;
+  }
+
+  .line.event .meta {
+    font-size: var(--text-medium);
   }
 }

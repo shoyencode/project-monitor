@@ -6,6 +6,7 @@
 import type { Commits, Fact, RepoSync, WaitStore } from '../data/waits';
 import { API, GitHubError, type GitHubFetch, request } from './projects';
 import { changedPulls, type Details, type Pull, type Repository, readDetails, readIndex } from './wait-pulls';
+import { waitsOf } from './wait-rule';
 
 /**
  * How many requests for the details of pull requests one call makes: one for several of them at once, then one per
@@ -23,6 +24,8 @@ const FRESH = 5 * 60_000;
 const OVERLAP = 5 * 60_000;
 /** The first reading goes back as far as GitHub keeps commit statuses by default. */
 const FIRST_READING = 90 * 24 * 3_600_000;
+/** How many pull requests have their waits computed in one call, for the same 10 ms. */
+const COMPUTED_AT_ONCE = 30;
 
 /** What one call has read, saved at its end. */
 type Batch = { facts: Fact[]; commits: Commits[]; syncs: RepoSync[] };
@@ -257,5 +260,11 @@ export async function syncWaits(key: string, get: GitHubFetch, store: WaitStore,
     more = true;
   }
   const added = await store.save(batch);
-  return { more, refused, repositories, changed: added > 0 };
+  const stale = await store.readStale(COMPUTED_AT_ONCE);
+  await store.saveWaits(
+    stale.map((pull) => ({ repoId: pull.repoId, number: pull.number, version: pull.version, waits: waitsOf(pull) })),
+  );
+  // A full batch may have left some to compute.
+  more ||= stale.length === COMPUTED_AT_ONCE;
+  return { more, refused, repositories, changed: added > 0 || stale.length > 0 };
 }

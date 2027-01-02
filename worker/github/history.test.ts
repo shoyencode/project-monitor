@@ -140,19 +140,10 @@ test('shows the approval asked on a pull request that no list was read down to, 
     for (const [i, node] of (body.data.viewer?.repositories.nodes ?? []).entries()) node.databaseId = i;
     return Response.json(body);
   });
-  const asked = (number: number) => async () => {
-    const at = Date.parse(day(2000));
-    const status = {
-      repoId: 0,
-      number,
-      source: 'status' as const,
-      githubId: 1,
-      sha: 'a',
-      kind: 'waiting' as const,
-      at,
-    };
-    return [{ repoId: 0, number, facts: [status], shas: ['a'], heads: ['a'], others: [] }];
-  };
+  const asked = (number: number) => async () => ({
+    waits: [{ repoId: 0, number, since: Date.parse(day(2000)), until: null, approved: false }],
+    stats: { count: 0, median: 0, longest: 0 },
+  });
   const found = await readHistory('key', post, asked(99));
   expect(found.events[0]).toMatchObject({ project: 'repo-0', title: 'Old pull', kind: 'approval_asked' });
   expect(found.partial).toBe(false);

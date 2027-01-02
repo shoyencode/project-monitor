@@ -1,11 +1,11 @@
 import { fetchHistory, type HistoryEvent, type WaitStats } from './projects';
 import { type Read, Updated, useReading } from './reading';
+import { dayTime } from './time';
 import { Waits } from './Waits';
 import { readWaits } from './waits';
 
-type Data = { events: HistoryEvent[]; partial?: boolean; waits?: WaitStats; problem?: string };
-
-const time = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** `reading`: what is new about approvals is still being read. */
+type Data = { events: HistoryEvent[]; partial?: boolean; waits?: WaitStats; problem?: string; reading?: boolean };
 
 const WHAT: Record<HistoryEvent['kind'], (item: string) => string> = {
   opened: (item) => `${item} opened`,
@@ -22,17 +22,43 @@ const WHAT: Record<HistoryEvent['kind'], (item: string) => string> = {
   approval_given: () => 'Approval given',
 };
 
-// The approvals come from what is stored: what is new is read first. A failure there does not hide the rest.
-const read: Read<Data> = async () => {
-  const waits = await readWaits();
+/**
+ * What is stored is shown without waiting, while what is new about approvals is read, which can take many calls. The
+ * history is then read again if something was added. A failure there does not hide the rest.
+ */
+export const readPage: Read<Data> = async (open, show) => {
+  let failed = false;
+  const collecting = readWaits(() => open() && !failed);
+  let history: Awaited<ReturnType<typeof fetchHistory>>;
+  try {
+    history = await fetchHistory();
+  } catch (error) {
+    // No series of calls goes on behind a failed page: trying again would start a second one beside it.
+    failed = true;
+    await collecting;
+    throw error;
+  }
+  if (history === 'signed-out') return history;
+  show?.({ ...history, reading: true });
+  const waits = await collecting;
   if (waits === 'signed-out') return waits;
-  const history = await fetchHistory();
-  return history === 'signed-out' ? history : { ...history, problem: waits.problem };
+  let { problem } = waits;
+  if (waits.changed && open()) {
+    try {
+      const again = await fetchHistory();
+      if (again === 'signed-out') return again;
+      history = again;
+    } catch (error) {
+      // What was first read stays, and nothing says that it is still being checked.
+      problem = `The history could not be read again. ${(error as Error).message}`;
+    }
+  }
+  return { ...history, problem };
 };
 
 /** What changed lately in all projects. Nothing here lets the reader act. */
 export function History({ onSignedOut }: { onSignedOut: () => void }) {
-  const page = useReading(read, onSignedOut);
+  const page = useReading(readPage, onSignedOut);
   const { data, problem, busy, reload } = page;
 
   return (
@@ -55,6 +81,11 @@ export function History({ onSignedOut }: { onSignedOut: () => void }) {
         </p>
       ) : (
         <>
+          {data.reading && (
+            <p role="status" className="muted">
+              Checking for new approvals…
+            </p>
+          )}
           {data.partial && <p className="alert">Some events may be missing: there was too much to read.</p>}
           {data.problem && <p className="muted">{data.problem}</p>}
           {data.waits && <Waits {...data.waits} />}
@@ -74,7 +105,7 @@ export function History({ onSignedOut }: { onSignedOut: () => void }) {
                     <span>{project}</span>
                     <span>{WHAT[kind](type === 'pull' ? 'Pull request' : 'Issue')}</span>
                     <time className="muted" dateTime={at}>
-                      {time.format(new Date(at))}
+                      {dayTime.format(new Date(at))}
                     </time>
                   </p>
                 </li>

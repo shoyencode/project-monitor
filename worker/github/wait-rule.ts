@@ -82,17 +82,5 @@ export function waitsOf({ facts, shas, heads, others }: StoredPull): PastWait[] 
 }
 
 export const STATS_PERIOD = 30 * 24 * 3_600_000;
+/** The waits that ended in the last 30 days, in milliseconds. No sum: waits overlap. */
 export type WaitStats = { count: number; median: number; longest: number };
-
-/** The waits that ended in the 30 days before `now`, in milliseconds. No sum: waits overlap. */
-export function waitStats(waits: PastWait[], now: number): WaitStats {
-  const lengths = waits
-    .flatMap(({ since, until }) =>
-      until !== null && until >= now - STATS_PERIOD && until <= now ? [until - since] : [],
-    )
-    .sort((a, b) => a - b);
-  const middle = (i: number) => lengths[i] ?? 0;
-  const half = (lengths.length - 1) / 2;
-  const median = (middle(Math.floor(half)) + middle(Math.ceil(half))) / 2;
-  return { count: lengths.length, median, longest: lengths.at(-1) ?? 0 };
-}

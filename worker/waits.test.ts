@@ -13,11 +13,13 @@ function database() {
   const sqlite = new DatabaseSync(':memory:');
   const folder = new URL('../migrations/', import.meta.url);
   for (const file of readdirSync(folder).sort()) sqlite.exec(readFileSync(new URL(file, folder), 'utf8'));
-  const count = { queries: 0 };
+  const count = { queries: 0, rows: 0 };
   const statement = (sql: string, values: SQLInputValue[] = []) => {
     const rows = () => {
       count.queries++;
-      return sqlite.prepare(sql).all(...values);
+      const found = sqlite.prepare(sql).all(...values);
+      count.rows += found.length;
+      return found;
     };
     return {
       bind: (...bound: SQLInputValue[]) => statement(sql, bound),
@@ -248,4 +250,105 @@ test('waits are listed oldest first, those without a start time last', async () 
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('opening the history reads few stored rows, however much is stored', async () => {
+  const { db, count } = database();
+  const store = authStore(db);
+  await store.saveSession(toBase64Url(await sha256('token')), Date.now() + 60_000);
+  // 300 pull requests of a followed repository, each approved one minute after it was asked.
+  const base = Date.now() - 24 * 3_600_000;
+  const numbers = Array.from({ length: 300 }, (_, i) => i + 1);
+  const waits = waitStore(db);
+  await waits.save({
+    facts: numbers.flatMap((number) => {
+      const at = base + number * 120_000;
+      const fact = { repoId: 7, number, sha: `head-${number}` };
+      return [
+        { ...fact, source: 'status' as const, githubId: number, kind: 'waiting' as const, at },
+        { ...fact, source: 'review' as const, githubId: number, kind: 'approved' as const, at: at + 60_000 },
+      ];
+    }),
+    commits: numbers.map((number) => ({ repoId: 7, number, shas: [`head-${number}`], seenAt: base, closed: true })),
+    syncs: [],
+  });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = fixtureFetch(fixture(0)) as typeof fetch;
+  try {
+    const call = async (method: string, path: string) => {
+      const request = new Request(`https://example.test${path}`, {
+        method,
+        headers: { origin: 'https://example.test', cookie: '__Host-session=token' },
+      });
+      const response = await respond(request, store, undefined, { GITHUB_TOKEN: 'key' }, waits);
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    let calls = 0;
+    while (((await call('POST', '/api/waits/sync')) as { more: boolean }).more && calls < 40) calls++;
+    count.rows = 0;
+    const history = (await call('GET', '/api/history')) as { waits: object };
+    expect(history.waits).toEqual({ count: 300, median: 60_000, longest: 60_000 });
+    expect(count.rows).toBeLessThanOrEqual(150);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('counts the waits that ended in the last 30 days, with their median and longest', async () => {
+  const day = 24 * 3_600_000;
+  const now = 100 * day;
+  const store = waitStore(database().db);
+  const wait = (since: number, until: number | null, number: number, repoId = 7) => ({
+    repoId,
+    number,
+    version: 0,
+    waits: [{ since, until, approved: false }],
+  });
+  const stats = async () => (await store.readPast([7], 0, now - 30 * day, now)).stats;
+  expect(await stats()).toEqual({ count: 0, median: 0, longest: 0 });
+  await store.saveWaits([
+    wait(now - 8, now - 7, 1),
+    wait(now - 9, now - 4, 2),
+    wait(now - 9, now - 6, 3),
+    wait(now - 2, null, 4),
+    wait(0, now - 31 * day, 5),
+    wait(now - 50, now - 1, 6, 8),
+  ]);
+  expect(await stats()).toEqual({ count: 3, median: 3, longest: 5 });
+  await store.saveWaits([wait(now - 20, now - 9, 5)]);
+  expect(await stats()).toEqual({ count: 4, median: 4, longest: 11 });
+  // Counted in full when it started before the 30 days and ended inside them.
+  await store.saveWaits([wait(60 * day, 75 * day, 5)]);
+  expect((await stats()).longest).toBe(15 * day);
+});
+
+test('computes again only the pull requests of which something new is stored', async () => {
+  const store = waitStore(database().db);
+  const fact = { repoId: 7, source: 'status' as const, kind: 'waiting' as const, at: 1 };
+  const batch = {
+    facts: [{ ...fact, number: 1, githubId: 1, sha: 'a' }],
+    commits: [{ repoId: 7, number: 1, shas: ['a'], seenAt: 1, closed: false }],
+    syncs: [],
+  };
+  const done = async () => {
+    const stale = await store.readStale(30);
+    await store.saveWaits(stale.map(({ repoId, number, version }) => ({ repoId, number, version, waits: [] })));
+    return stale.map(({ number }) => number);
+  };
+  await store.save(batch);
+  expect(await done()).toEqual([1]);
+  await store.save(batch);
+  expect(await done()).toEqual([]);
+  // The head of another pull request is a commit this one has a status of.
+  await store.save({ ...batch, facts: [{ ...fact, number: 1, githubId: 2, sha: 'b' }], commits: [] });
+  expect(await done()).toEqual([1]);
+  await store.save({ ...batch, facts: [], commits: [{ repoId: 7, number: 2, shas: ['b'], seenAt: 2, closed: false }] });
+  expect((await done()).sort()).toEqual([1, 2]);
+  // Stored to while being computed: still to compute.
+  await store.save({ ...batch, facts: [{ ...fact, number: 1, githubId: 3, sha: 'a' }] });
+  const read = await store.readStale(30);
+  await store.save({ ...batch, facts: [{ ...fact, number: 1, githubId: 4, sha: 'a' }] });
+  await store.saveWaits(read.map(({ repoId, number, version }) => ({ repoId, number, version, waits: [] })));
+  expect(await done()).toEqual([1]);
 });

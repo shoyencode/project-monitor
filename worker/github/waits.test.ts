@@ -21,7 +21,9 @@ function memory() {
     },
     readSyncs: async () => [...syncs.values()],
     readOpen: async () => [],
-    readSince: async () => [],
+    readStale: async () => [],
+    saveWaits: async () => {},
+    readPast: async () => ({ waits: [], stats: { count: 0, median: 0, longest: 0 } }),
   };
   const read = () => [...facts.values()];
   // The pull requests of the fake GitHub add their own 'opened' fact: most tests look at the others.

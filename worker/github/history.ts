@@ -4,10 +4,10 @@
  * of the events shown.
  * The approvals asked and given come from what is stored (data/waits.ts), for the pull requests read here.
  */
-import type { StoredPull } from '../data/waits';
+import type { WaitStore } from '../data/waits';
 import { isFollowed } from './followed';
 import { type GitHubPost, query } from './overview';
-import { STATS_PERIOD, waitStats, waitsOf } from './wait-rule';
+import { type PastWait, STATS_PERIOD } from './wait-rule';
 
 const SHOWN = 50;
 /** The free plan allows 50 outgoing requests for one incoming request. */
@@ -143,8 +143,8 @@ type Waited = { name: string; pullRequest: { title: string; url: string } | null
 
 type Pending = { id: string; project: string; field: List; cursor: string; oldest: string };
 
-/** The stored pull requests with something said since a time. */
-type ReadStored = (since: number) => Promise<StoredPull[]>;
+/** What was computed from what is stored (data/waits.ts). */
+type ReadStored = WaitStore['readPast'];
 type Seen = Pick<HistoryEvent, 'project' | 'title' | 'url'>;
 
 /**
@@ -219,23 +219,21 @@ export async function readHistory(key: string, post: GitHubPost, stored?: ReadSt
   }
   if (!stored) return { events, partial };
 
-  // Older than all that is shown, a stored fact adds no line. The statistics need the last 30 days anyway.
+  // Older than all that is shown, a wait adds no line. The statistics need the last 30 days anyway.
   const shown = events.length === SHOWN ? Date.parse((events.at(-1) as HistoryEvent).at) : 0;
-  const found = (await stored(Math.min(shown, now - STATS_PERIOD)))
-    .filter(({ repoId }) => followed.has(repoId))
-    .map((pull) => ({ ...pull, waits: waitsOf(pull) }));
+  const { waits, stats } = await stored([...followed], shown, now - STATS_PERIOD, now);
+  const found = new Map<string, { repoId: number; number: number; waits: PastWait[] }>();
+  // Latest first, so the pull requests come out in that order.
+  for (const { repoId, number, ...wait } of waits) {
+    const key = `${repoId} ${number}`;
+    const pull = found.get(key) ?? { repoId, number, waits: [] };
+    found.set(key, pull);
+    pull.waits.push(wait);
+  }
 
   // A status of the gate does not change the date of its pull request: a list may not have been read down to it.
-  // No more pull requests than lines can show, the latest first.
-  const latest = ({ waits }: (typeof found)[number]) =>
-    Math.max(
-      0,
-      ...waits.flatMap(({ since, until, approved }) => (approved && until !== null ? [since, until] : [since])),
-    );
-  const unread = found
-    .filter((pull) => !pulls.has(`${pull.repoId} ${pull.number}`) && pull.waits.length && latest(pull) >= shown)
-    .sort((a, b) => latest(b) - latest(a))
-    .slice(0, SHOWN);
+  // No more pull requests than lines can show.
+  const unread = [...found.values()].filter((pull) => !pulls.has(`${pull.repoId} ${pull.number}`)).slice(0, SHOWN);
   if (unread.length && requests++ >= MAX_REQUESTS) partial = true;
   else if (unread.length) {
     const nodes = new Map([...ids].map(([node, repoId]) => [repoId, node]));
@@ -261,10 +259,9 @@ export async function readHistory(key: string, post: GitHubPost, stored?: ReadSt
     }
   }
 
-  const waits = found.flatMap((pull) => {
-    const own = pull.waits;
+  for (const pull of found.values()) {
     const seen = pulls.get(`${pull.repoId} ${pull.number}`);
-    if (!seen) return own;
+    if (!seen) continue;
     const event = (kind: Kind, at: number): HistoryEvent => ({
       ...seen,
       type: 'pull',
@@ -272,12 +269,11 @@ export async function readHistory(key: string, post: GitHubPost, stored?: ReadSt
       kind,
       at: new Date(at).toISOString(),
     });
-    for (const { since, until, approved } of own) {
+    for (const { since, until, approved } of pull.waits) {
       events.push(event('approval_asked', since));
       if (approved && until !== null) events.push(event('approval_given', until));
     }
-    return own;
-  });
+  }
   newest();
-  return { events, partial, waits: waitStats(waits, now) };
+  return { events, partial, waits: stats };
 }

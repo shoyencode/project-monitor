@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Fact } from '../data/waits';
-import { waitingSince, waitStats, waitsOf } from './wait-rule';
+import { waitingSince, waitsOf } from './wait-rule';
 
 const fact = (at: number, kind: Fact['kind'], sha: string | null = 'a'): Fact => {
   const review = kind === 'approved' || kind === 'changes_requested';
@@ -91,22 +91,6 @@ test('does not count the wait of another pull request on a commit they share', (
   expect(past(facts, ['a', 'b'], ['b'], ['a'])).toEqual([]);
   // Also its head once, as the approval or a reading shows.
   expect(past(facts, ['a', 'b'], ['a', 'b'], ['a'])).toEqual([[1, 2, false]]);
-});
-
-test('counts the waits that ended in the last 30 days, with their median and longest', () => {
-  const day = 24 * 3_600_000;
-  const wait = (since: number, until: number | null) => ({ since, until, approved: false });
-  const now = 100 * day;
-  const waits = [wait(now - 8, now - 7), wait(now - 9, now - 4), wait(now - 9, now - 6), wait(now - 2, null)];
-  expect(waitStats(waits, now)).toEqual({ count: 3, median: 3, longest: 5 });
-  expect(waitStats([...waits, wait(now - 20, now - 9)], now)).toEqual({ count: 4, median: 4, longest: 11 });
-  expect(waitStats([wait(0, now - 31 * day)], now)).toEqual({ count: 0, median: 0, longest: 0 });
-});
-
-test('counts in full a wait that started before the 30 days and ended inside them', () => {
-  const day = 24 * 3_600_000;
-  const wait = { since: 60 * day, until: 75 * day, approved: true };
-  expect(waitStats([wait], 100 * day)).toEqual({ count: 1, median: 15 * day, longest: 15 * day });
 });
 
 test('keeps waiting when changes are requested on another commit', () => {

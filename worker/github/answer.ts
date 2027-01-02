@@ -54,7 +54,7 @@ export function answerHistory(github: GitHubBindings, store?: WaitStore) {
   return answer(github, async (key, get) => {
     // The fixture fixes the date the statistics count back from, so that the tests do not change with time.
     const fixed = github.GITHUB_FIXTURE ? Date.parse(JSON.parse(github.GITHUB_FIXTURE).waited?.now ?? '') : NaN;
-    const stored = store && ((since: number) => store.readSince(since));
+    const stored = store?.readPast;
     return Response.json(await readHistory(key, get, stored, fixed || Date.now()));
   });
 }

@@ -9,6 +9,7 @@
   "A project page shows 7 items on a phone without scrolling",
   "A project with many issues shows them a page at a time",
   "Reading again keeps what is on screen, the filters and the keyboard position",
+  "A taller window shows more items of a project, still without scrolling",
   "The history shows 12 events and its statistics on a small PC screen without scrolling",
   "The history shows 8 events on a phone without scrolling",
   "Newer and Older reach every event of the history with the keyboard"

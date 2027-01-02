@@ -31,9 +31,10 @@ Mockups (Claude Design, private to the owner, invented data): https://claude.ai/
 - Project page: one top bar (the project's name, "All projects", "Sign out", when it was read and "Refresh"), the search
   and the type and status filters, which lines are shown and "Open on GitHub", then one line per issue or pull request
   with its link, status and type. By pages, with "Newer" and "Older": 12 lines on a wide screen, 7 below `62rem`.
-- History: "All projects", then one card per event, newest first: the issue or pull request with its link, then the
-  project, what happened and when. Reached from the "History" link of the dashboard.
-- Approval statistics, "Approval waits", one card above the events: the number, median and longest of the waits that
+- History: one top bar, the approval statistics, then one line per event, newest first: the issue or pull request with
+  its link, the project, what happened and when. By pages, with "Newer" and "Older": as many lines as the height of the
+  window holds, at least 12 on a wide screen and 8 below `62rem`. Reached from the "History" link of the dashboard.
+- Approval statistics, "Approval waits", one line above the events: the number, median and longest of the waits that
   ended in the last 30 days, or a sentence when none did, then what is not counted.
 - Loading shows the outline of the cards with a text. Empty and failed show one panel with a sentence; failed has
   "Try again".

@@ -392,19 +392,6 @@ h2 {
   margin: 0 auto;
 }
 
-.waits dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  margin: 0;
-}
-
-.waits dd {
-  margin: 0;
-  font-size: var(--text-large);
-  font-weight: 600;
-}
-
 /* The dashboard: one line per project, so that everything shows without scrolling. */
 .board {
   display: flex;
@@ -713,5 +700,69 @@ li.line:first-child {
 
   .line .meta .state {
     justify-self: start;
+  }
+}
+
+/* The history: the approval statistics on one line if they fit, then one line per event, by pages. */
+.waits {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-small);
+}
+
+.waits dl,
+.waits dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin: 0;
+}
+
+.waits dl {
+  column-gap: var(--space-4);
+}
+
+.waits dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.rows ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line.event .meta {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.line.event .meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.under .pager {
+  margin-left: auto;
+}
+
+@media (min-width: 62rem) {
+  .columns.line.event,
+  li.line.event {
+    grid-template-columns: minmax(0, 1fr) 11rem 15rem 8rem;
   }
 }

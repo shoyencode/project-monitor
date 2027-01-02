@@ -15,6 +15,26 @@ export function usePageSize(wide: number, narrow: number) {
   );
 }
 
+/**
+ * How many lines of `row` pixels fit under the `reserved` pixels of the rest of the page, and `least` on a screen too
+ * short for them.
+ */
+type Fit = { least: number; reserved: number; row: number };
+
+/** Like `usePageSize`, for a page that shows more lines on a taller screen. */
+export function useFittingSize(wide: Fit, narrow: Fit) {
+  return useSyncExternalStore(
+    (change) => {
+      window.addEventListener('resize', change);
+      return () => window.removeEventListener('resize', change);
+    },
+    () => {
+      const { least, reserved, row } = window.matchMedia(WIDE).matches ? wide : narrow;
+      return Math.max(least, Math.floor((window.innerHeight - reserved) / row));
+    },
+  );
+}
+
 /** The buttons under a list shown by pages. `page` counts from 0, and the first one holds the newest. */
 export function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {
   if (pages < 2) return null;

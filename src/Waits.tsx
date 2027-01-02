@@ -10,7 +10,7 @@ export function Waits({ count, median, longest }: WaitStats) {
         <p>No wait ended in the last 30 days.</p>
       ) : (
         <>
-          <p className="muted">Waits that ended in the last 30 days.</p>
+          <p className="muted">Ended in the last 30 days.</p>
           <dl>
             <div>
               <dt>Waits</dt>

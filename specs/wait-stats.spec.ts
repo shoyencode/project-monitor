@@ -8,8 +8,10 @@ import { checkAccessibility, expect, test } from './support';
  * of December are older still or not over. The "history" there replaces items of the history above, so that the
  * latest 50 events still hold as many of the others.
  */
+/** The history is read by pages: a very tall screen holds all its lines at once. */
 async function history(page: Page) {
   await signIn(page);
+  await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 3000 });
   await page.getByRole('link', { name: 'History' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   return page.getByRole('region', { name: 'Approval waits' });

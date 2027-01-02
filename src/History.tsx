@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Pager, useFittingSize } from './Pager';
 import { fetchHistory, type HistoryEvent, type WaitStats } from './projects';
 import { type Read, Updated, useReading } from './reading';
 import { dayTime } from './time';
@@ -56,16 +58,25 @@ export const readPage: Read<Data> = async (open, show) => {
   return { ...history, problem };
 };
 
+/** What a page holds: the heights are those of a line, and of everything around the lines, in style.css. */
+const WIDE = { least: 12, reserved: 230, row: 30 };
+const NARROW = { least: 8, reserved: 320, row: 51 };
+
 /** What changed lately in all projects. Nothing here lets the reader act. */
 export function History({ onSignedOut }: { onSignedOut: () => void }) {
   const page = useReading(readPage, onSignedOut);
   const { data, problem, busy, reload } = page;
+  const [chosenPage, setPage] = useState(0);
+  const size = useFittingSize(WIDE, NARROW);
+  const events = data?.events ?? [];
+  const pages = Math.max(1, Math.ceil(events.length / size));
+  // A new reading, or a taller screen, can leave fewer pages than the one shown.
+  const shown = Math.min(chosenPage, pages - 1);
+  const first = shown * size;
+  const lines = events.slice(first, first + size);
 
   return (
     <>
-      <p className="links">
-        <a href="#/">All projects</a>
-      </p>
       <Updated {...page} />
       {!data && problem && !busy ? (
         <div className="card notice" role="alert">
@@ -81,11 +92,6 @@ export function History({ onSignedOut }: { onSignedOut: () => void }) {
         </p>
       ) : (
         <>
-          {data.reading && (
-            <p role="status" className="muted">
-              Checking for new approvals…
-            </p>
-          )}
           {data.partial && <p className="alert">Some events may be missing: there was too much to read.</p>}
           {data.problem && <p className="muted">{data.problem}</p>}
           {data.waits && <Waits {...data.waits} />}
@@ -95,23 +101,46 @@ export function History({ onSignedOut }: { onSignedOut: () => void }) {
               <p className="muted">Changes to issues and pull requests appear here.</p>
             </div>
           ) : (
-            <ol className="items">
-              {data.events.map(({ project, type, number, title, url, kind, at }) => (
-                <li key={`${url} ${kind} ${at}`} className="card">
-                  <a href={url}>
-                    #{number} {title}
-                  </a>
-                  <p className="meta">
-                    <span>{project}</span>
-                    <span>{WHAT[kind](type === 'pull' ? 'Pull request' : 'Issue')}</span>
-                    <time className="muted" dateTime={at}>
-                      {dayTime.format(new Date(at))}
-                    </time>
-                  </p>
-                </li>
-              ))}
-            </ol>
+            <div className="card rows">
+              {/* Each line says what happened, where and when: these names are for the eye. */}
+              <div className="columns line event" aria-hidden="true">
+                <span>Issue or pull request</span>
+                <span>Project</span>
+                <span>What happened</span>
+                <span>When</span>
+              </div>
+              <ol>
+                {lines.map(({ project, type, number, title, url, kind, at }) => (
+                  <li key={`${url} ${kind} ${at}`} className="line event">
+                    <a href={url} title={title}>
+                      #{number} {title}
+                    </a>
+                    <p className="meta">
+                      <span>{project}</span>
+                      <span>{WHAT[kind](type === 'pull' ? 'Pull request' : 'Issue')}</span>
+                      <time className="muted" dateTime={at}>
+                        {dayTime.format(new Date(at))}
+                      </time>
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </div>
           )}
+          <div className="under">
+            <div className="summary">
+              {/* Read out when the page of events changes. */}
+              <p className="muted" aria-live="polite">
+                {lines.length > 0 && `${first + 1}–${first + lines.length} of ${events.length}`}
+              </p>
+              {data.reading && (
+                <p role="status" className="muted">
+                  Checking for new approvals…
+                </p>
+              )}
+            </div>
+            <Pager page={shown} pages={pages} onPage={setPage} />
+          </div>
         </>
       )}
     </>

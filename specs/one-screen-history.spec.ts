@@ -24,7 +24,8 @@ async function openHistory(page: Page, size: { width: number; height: number }) 
     route.fulfill({ json: { events, waits: { count: 4, median: 2_700_000, longest: 18_000_000 } } }),
   );
   await page.getByRole('link', { name: 'History' }).click();
-  await expect(page.getByRole('listitem').first()).toBeVisible();
+  // The statistics come with the events: until then, the dashboard's own lists could still be on screen.
+  await expect(page.getByRole('region', { name: 'Approval waits' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveCount(0);
 }
 

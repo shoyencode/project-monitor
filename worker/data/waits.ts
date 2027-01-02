@@ -45,6 +45,8 @@ export type StalePull = StoredPull & { version: number };
 
 export type ComputedWaits = { repoId: number; number: number; version: number; waits: PastWait[] };
 
+const VERSION = 'abs(random() % 1000000000000)';
+
 /** The history shows 50 lines: no more waits than this can add one. */
 const PAST_WAITS = 100;
 
@@ -128,14 +130,25 @@ export function waitStore(db: D1Database) {
     async saveWaits(pulls: ComputedWaits[]) {
       if (!pulls.length) return;
       const keys = JSON.stringify(pulls.map((pull) => [pull.repoId, pull.number, pull.version]));
-      const rows = pulls.flatMap(({ repoId, number, waits }) =>
-        waits.map(({ since, until, approved }) => [repoId, number, since, until, approved]),
+      const rows = pulls.flatMap(({ repoId, number, version, waits }) =>
+        waits.map(({ since, until, approved }) => [repoId, number, since, until, approved, version]),
       );
-      const listed = (more = '') => `SELECT value->>0, value->>1${more} FROM json_each(?)`;
+      // Nothing is written for a pull request marked again since it was read: a slower reading would undo a newer one.
+      const unchanged = `SELECT repo_id, number FROM pr_stale
+        WHERE (repo_id, number, version) IN (SELECT value->>0, value->>1, value->>2 FROM json_each(?))`;
       await db.batch([
-        db.prepare(`DELETE FROM pr_waits WHERE (repo_id, number) IN (${listed()})`).bind(keys),
-        ...insert(`INSERT OR REPLACE INTO pr_waits SELECT ${columns(5)} FROM json_each(?)`, rows),
-        db.prepare(`DELETE FROM pr_stale WHERE (repo_id, number, version) IN (${listed(', value->>2')})`).bind(keys),
+        db.prepare(`DELETE FROM pr_waits WHERE (repo_id, number) IN (${unchanged})`).bind(keys),
+        ...insert(
+          `INSERT OR REPLACE INTO pr_waits SELECT ${columns(5)} FROM json_each(?) WHERE EXISTS
+            (SELECT 1 FROM pr_stale WHERE repo_id = value->>0 AND number = value->>1 AND version = value->>5)`,
+          rows,
+        ),
+        db
+          .prepare(
+            `DELETE FROM pr_stale WHERE (repo_id, number, version) IN
+              (SELECT value->>0, value->>1, value->>2 FROM json_each(?))`,
+          )
+          .bind(keys),
       ]);
     },
 
@@ -171,23 +184,24 @@ export function waitStore(db: D1Database) {
       // What must be computed again is marked before the rows are written, while what is new can still be told apart.
       const mark = (from: string, rows: unknown[][]) =>
         insert(
-          `INSERT INTO pr_stale (repo_id, number) ${from}
-            ON CONFLICT (repo_id, number) DO UPDATE SET version = version + 1`,
+          // A version drawn at random does not come back, also once the row was deleted.
+          `INSERT INTO pr_stale (repo_id, number, version) ${from}
+            ON CONFLICT (repo_id, number) DO UPDATE SET version = excluded.version`,
           rows,
         );
       const newFacts = mark(
-        `SELECT value->>0, value->>1 FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM pr_facts
+        `SELECT value->>0, value->>1, ${VERSION} FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM pr_facts
           WHERE repo_id = value->>0 AND number = value->>1 AND source = value->>2 AND github_id = value->>3)`,
         factRows,
       );
       const newCommits = mark(
-        `SELECT value->>0, value->>1 FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM pr_commits
+        `SELECT value->>0, value->>1, ${VERSION} FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM pr_commits
           WHERE repo_id = value->>0 AND number = value->>1 AND head = value->>2 AND shas = value->>3)`,
         commitRows,
       );
       // A new head can be a commit that another pull request has statuses of.
       const newHeads = mark(
-        `SELECT f.repo_id, f.number FROM pr_facts AS f, json_each(?) AS j
+        `SELECT f.repo_id, f.number, ${VERSION} FROM pr_facts AS f, json_each(?) AS j
           WHERE f.repo_id = j.value->>0 AND f.sha = j.value->>2 AND f.number <> j.value->>1 AND NOT EXISTS (
             SELECT 1 FROM pr_commits WHERE repo_id = j.value->>0 AND number = j.value->>1 AND head = j.value->>2)`,
         commitRows,

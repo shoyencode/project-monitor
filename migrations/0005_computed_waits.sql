@@ -7,7 +7,8 @@ CREATE TABLE pr_waits (
   approved INTEGER NOT NULL,
   PRIMARY KEY (repo_id, number, since)
 ) WITHOUT ROWID;
--- The pull requests whose waits must be computed again. version tells whether more was stored during a computation.
+-- The pull requests whose waits must be computed again. version, drawn at each marking, tells whether more was stored
+-- during a computation.
 CREATE TABLE pr_stale (
   repo_id INTEGER NOT NULL,
   number INTEGER NOT NULL,

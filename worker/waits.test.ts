@@ -302,12 +302,26 @@ test('counts the waits that ended in the last 30 days, with their median and lon
   const wait = (since: number, until: number | null, number: number, repoId = 7) => ({
     repoId,
     number,
-    version: 0,
     waits: [{ since, until, approved: false }],
   });
+  // Only a pull request marked to compute has its waits written: storing a fact marks it.
+  let stored = 0;
+  const compute = async (pulls: ReturnType<typeof wait>[]) => {
+    stored++;
+    const fact = { source: 'pull' as const, githubId: stored, sha: null, kind: 'opened' as const, at: 1 };
+    const facts = pulls.map(({ repoId, number }) => ({ ...fact, repoId, number }));
+    await store.save({ facts, commits: [], syncs: [] });
+    const marked = await store.readStale(30);
+    await store.saveWaits(
+      pulls.map((pull) => {
+        const found = marked.find(({ repoId, number }) => repoId === pull.repoId && number === pull.number);
+        return { ...pull, version: found?.version ?? -1 };
+      }),
+    );
+  };
   const stats = async () => (await store.readPast([7], 0, now - 30 * day, now)).stats;
   expect(await stats()).toEqual({ count: 0, median: 0, longest: 0 });
-  await store.saveWaits([
+  await compute([
     wait(now - 8, now - 7, 1),
     wait(now - 9, now - 4, 2),
     wait(now - 9, now - 6, 3),
@@ -316,10 +330,10 @@ test('counts the waits that ended in the last 30 days, with their median and lon
     wait(now - 50, now - 1, 6, 8),
   ]);
   expect(await stats()).toEqual({ count: 3, median: 3, longest: 5 });
-  await store.saveWaits([wait(now - 20, now - 9, 5)]);
+  await compute([wait(now - 20, now - 9, 5)]);
   expect(await stats()).toEqual({ count: 4, median: 4, longest: 11 });
   // Counted in full when it started before the 30 days and ended inside them.
-  await store.saveWaits([wait(60 * day, 75 * day, 5)]);
+  await compute([wait(60 * day, 75 * day, 5)]);
   expect((await stats()).longest).toBe(15 * day);
 });
 
@@ -351,4 +365,26 @@ test('computes again only the pull requests of which something new is stored', a
   await store.save({ ...batch, facts: [{ ...fact, number: 1, githubId: 4, sha: 'a' }] });
   await store.saveWaits(read.map(({ repoId, number, version }) => ({ repoId, number, version, waits: [] })));
   expect(await done()).toEqual([1]);
+});
+
+test('a reading that computed on less than is stored now does not replace newer waits', async () => {
+  const store = waitStore(database().db);
+  const fact = { repoId: 7, number: 1, source: 'status' as const, sha: 'a', kind: 'waiting' as const, at: 1 };
+  const save = (githubId: number) => store.save({ facts: [{ ...fact, githubId }], commits: [], syncs: [] });
+  const computed = async (until: number | null) => {
+    const stale = await store.readStale(30);
+    const waits = [{ since: 1, until, approved: until !== null }];
+    return stale.map(({ repoId, number, version }) => ({ repoId, number, version, waits }));
+  };
+  const stored = async () => (await store.readPast([7], 0, 0, 100)).waits.map(({ until }) => until);
+  await save(1);
+  const slow = await computed(null);
+  await save(2);
+  await store.saveWaits(await computed(5));
+  await store.saveWaits(slow);
+  expect(await stored()).toEqual([5]);
+  // The same once it was computed and then marked again.
+  await save(3);
+  await store.saveWaits(slow);
+  expect(await stored()).toEqual([5]);
 });

@@ -22,7 +22,8 @@ async function openProject(page: Page, size: { width: number; height: number }) 
     route.fulfill({ json: { name: 'alpha', url: 'https://github.com/owner/alpha', items } }),
   );
   await page.getByRole('article', { name: 'alpha' }).getByRole('link', { name: 'alpha', exact: true }).click();
-  await expect(page.getByRole('listitem').first()).toBeVisible();
+  // The search is the project page's own: until it shows, the dashboard's lists could still be on screen.
+  await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible();
 }
 
 /** The search, the filters, at least this many items and the buttons show entirely, with nothing to scroll. */

@@ -6,7 +6,7 @@ import { checkAccessibility, expect, test } from './support';
 
 const TITLE = 'Keep the notes of the phone and of the computer the same, without ever losing an edit made offline';
 
-const items = Array.from({ length: 30 }, (_, index) => ({
+const items = Array.from({ length: 60 }, (_, index) => ({
   number: index + 1,
   title: index === 0 ? TITLE : `Item ${index + 1}`,
   url: `https://github.com/owner/alpha/issues/${index + 1}`,
@@ -14,7 +14,7 @@ const items = Array.from({ length: 30 }, (_, index) => ({
   status: 'In progress',
 }));
 
-/** Signs in on a screen of this size and opens a project holding 30 items. */
+/** Signs in on a screen of this size and opens a project holding 60 items. */
 async function openProject(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size);
   await signIn(page);
@@ -22,13 +22,14 @@ async function openProject(page: Page, size: { width: number; height: number }) 
     route.fulfill({ json: { name: 'alpha', url: 'https://github.com/owner/alpha', items } }),
   );
   await page.getByRole('article', { name: 'alpha' }).getByRole('link', { name: 'alpha', exact: true }).click();
-  await expect(page.getByRole('listitem').first()).toBeVisible();
+  // The search is the project page's own: until it shows, the dashboard's lists could still be on screen.
+  await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible();
 }
 
-/** The search, the filters, this many items and the buttons show without scrolling, each item in the same place. */
-async function expectFits(page: Page, count: number) {
+/** The search, the filters, at least this many items and the buttons show entirely, with nothing to scroll. */
+async function expectFits(page: Page, atLeast: number) {
   const lines = page.getByRole('listitem');
-  await expect(lines).toHaveCount(count);
+  expect(await lines.count()).toBeGreaterThanOrEqual(atLeast);
   const overflow = await page.evaluate(() => ({
     down: document.documentElement.scrollHeight - window.innerHeight,
     sideways: document.documentElement.scrollWidth - window.innerWidth,
@@ -66,4 +67,9 @@ test('A project page shows 12 items on a small PC screen without scrolling', asy
 test('A project page shows 7 items on a phone without scrolling', async ({ page }) => {
   await openProject(page, { width: 390, height: 760 });
   await expectFits(page, 7);
+});
+
+test('A taller window shows more items of a project, still without scrolling', async ({ page }) => {
+  await openProject(page, { width: 1920, height: 950 });
+  await expectFits(page, 20);
 });

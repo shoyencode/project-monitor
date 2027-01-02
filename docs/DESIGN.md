@@ -30,7 +30,8 @@ Mockups (Claude Design, private to the owner, invented data): https://claude.ai/
   while it is being read, when it could not be read, or when nothing waits.
 - Project page: one top bar (the project's name, "All projects", "Sign out", when it was read and "Refresh"), the search
   and the type and status filters, which lines are shown and "Open on GitHub", then one line per issue or pull request
-  with its link, status and type. By pages, with "Newer" and "Older": 12 lines on a wide screen, 7 below `62rem`.
+  with its link, status and type. By pages, with "Newer" and "Older": as many lines as
+  the height of the window holds, at least 12 on a wide screen and 7 below `62rem`.
 - History: "All projects", then one card per event, newest first: the issue or pull request with its link, then the
   project, what happened and when. Reached from the "History" link of the dashboard.
 - Approval statistics, "Approval waits", one card above the events: the number, median and longest of the waits that

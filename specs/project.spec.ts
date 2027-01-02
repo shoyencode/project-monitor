@@ -152,17 +152,21 @@ test('A project is only shown to a signed-in device', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Set up this device' })).toBeVisible();
 });
 
-test('A project with many issues shows them a page at a time', async ({ page, isMobile }) => {
+test('A project with many issues shows them a page at a time', async ({ page }) => {
   await signIn(page);
-  const items = Array.from({ length: 30 }, (_, index) => item(index + 1));
+  const items = Array.from({ length: 60 }, (_, index) => item(index + 1));
   await page.route(PROJECT, (route) =>
     route.fulfill({ json: { name: 'alpha', url: 'https://github.com/owner/alpha', items } }),
   );
   await openProject(page);
-  const size = isMobile ? 7 : 12;
+  // A page holds what fits the window: the first one says how much that is.
+  await expect(page.getByRole('status').filter({ hasText: /^1–\d+ of 60$/ })).toBeVisible();
+  const size = await page.getByRole('listitem').count();
+  expect(size).toBeGreaterThanOrEqual(7);
+  expect(size).toBeLessThan(30);
   const newer = page.getByRole('button', { name: 'Newer' });
   const older = page.getByRole('button', { name: 'Older' });
-  const said = (first: number, last: number) => page.getByRole('status').filter({ hasText: `${first}–${last} of 30` });
+  const said = (first: number, last: number) => page.getByRole('status').filter({ hasText: `${first}–${last} of 60` });
   const shows = async (first: number) => {
     const last = Math.min(first + size - 1, items.length);
     await expect(said(first, last)).toBeVisible();

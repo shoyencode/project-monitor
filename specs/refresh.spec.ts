@@ -261,9 +261,8 @@ test('A hidden page reads nothing, and is read again when it comes back after 5 
   }
 });
 
-test('Reading again keeps what is on screen, the filters and the keyboard position', async ({ page, isMobile }) => {
+test('Reading again keeps what is on screen, the filters and the keyboard position', async ({ page }) => {
   await start(page);
-  const size = isMobile ? 7 : 12;
   const link = card(page).getByRole('link', { name: 'alpha', exact: true });
   await link.focus();
   const listed = await waits(page).getByRole('listitem').count();
@@ -311,6 +310,9 @@ test('Reading again keeps what is on screen, the filters and the keyboard positi
   await type.selectOption('issue');
   await status.selectOption('To do');
   await search.fill('item');
+  // A page holds what fits the window: the first one says how much that is.
+  await expect(page.getByRole('status').filter({ hasText: /^1–\d+ of 120$/ })).toBeVisible();
+  const size = await page.getByRole('listitem').count();
   await page.getByRole('button', { name: 'Older' }).click();
   const secondPage = page.getByRole('status').filter({ hasText: `${size + 1}–${2 * size} of 120` });
   await expect(secondPage).toBeVisible();

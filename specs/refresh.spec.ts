@@ -265,6 +265,7 @@ test('A hidden page reads nothing, and is read again when it comes back after 5 
 
 test('Reading again keeps what is on screen, the filters and the keyboard position', async ({ page }) => {
   await start(page);
+  const screen = page.viewportSize() ?? { width: 1280, height: 720 };
   const link = card(page).getByRole('link', { name: 'alpha', exact: true });
   await link.focus();
   const listed = await waits(page).getByRole('listitem').count();
@@ -296,6 +297,8 @@ test('Reading again keeps what is on screen, the filters and the keyboard positi
   await page.unrouteAll({ behavior: 'wait' });
 
   await toDashboard(page);
+  // Back to the usual screen after the history's tall one: the 120 items below take several pages.
+  await page.setViewportSize(screen);
   const items = Array.from({ length: 120 }, (_, index) => ({
     number: index + 1,
     title: `Item ${index + 1}`,

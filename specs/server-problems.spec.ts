@@ -111,6 +111,8 @@ test('A page the server failed to give says that the server had a problem', asyn
 
 test('Approval waits the server failed to give say that the server had a problem', async ({ page }) => {
   await signIn(page);
+  // The history is read by pages: a very tall screen holds all its lines at once.
+  await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 3000 });
   const sync = '**/api/waits/sync';
   const region = page.getByRole('region', { name: 'Waiting for your approval' });
   for (const [answer, sentence] of [

@@ -9,7 +9,9 @@ import { checkAccessibility, expect, test } from './support';
  */
 const HISTORY = '**/api/history';
 
+/** The history is read by pages: a very tall screen holds all its lines at once. */
 async function openHistory(page: Page) {
+  await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 3000 });
   await page.getByRole('link', { name: 'History' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
 }

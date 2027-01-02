@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pager, usePageSize } from './Pager';
+import { Pager, useFittingSize } from './Pager';
 import { fetchProject, type Item, type ProjectDetail } from './projects';
 import { Updated, useReading } from './reading';
 
@@ -15,6 +15,10 @@ const STATUSES: Record<Item['status'], { symbol: string; tone: string }> = {
   Closed: { symbol: '✕', tone: 'todo' },
 };
 const TYPES = { issue: 'Issue', pull: 'Pull request' };
+
+/** What a page holds: the heights are those of a line, and of everything around the lines, in style.css. */
+const WIDE_FIT = { least: 12, reserved: 250, row: 30 };
+const NARROW_FIT = { least: 7, reserved: 380, row: 51 };
 
 export function Project({ name, onSignedOut }: { name: string; onSignedOut: () => void }) {
   const page = useReading(
@@ -56,7 +60,7 @@ function Items({ project }: { project: ProjectDetail }) {
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
   const [chosenPage, setPage] = useState(0);
-  const size = usePageSize(12, 7);
+  const size = useFittingSize(WIDE_FIT, NARROW_FIT);
 
   const words = search.trim().toLowerCase().split(/\s+/);
   const matching = items.filter(
